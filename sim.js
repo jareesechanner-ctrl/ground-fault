@@ -192,7 +192,7 @@ function physics(G, u, dt) { // shoves, floor hazards, timers
 function stepOp(G, o, dt) {
   physics(G, o, dt); if (!alive(o)) return; if (o.vault) { o.wind = o.melee = o.charge = null; return; } if (o.stun > 0) { o.wind = o.charge = o.melee = null; return; } o.charge = null;
   const q = o.orders[0]; let foe = null, bd = 99; RUN = q?.sprint === true; JUMP = o.id === 'air';
-  for (const f of hostile(G)) { const d = dist(o, f); const e = d - (o.covering && f.wind?.tg === o.covering ? 6 : 0); if (e < bd && sees(G, o, f)) { bd = e; foe = f; } } if (foe) bd = dist(o, foe);
+  for (const f of hostile(G)) { const d = dist(o, f); const e = d - (o.covering && f.wind?.tg === o.covering ? 6 : 0) + (typeof onPost === 'function' && lone(G) && onPost(o) && !inPost(o, f) ? 20 : 0); if (e < bd && sees(G, o, f)) { bd = e; foe = f; } } if (foe) bd = dist(o, foe);
   if (!G.arena) for (const f of hostile(G)) if (f.stun > 0 && (f.kind !== 'burner' || f.hp < f.max * .5) && dist(o, f) < 1.25 && clearHard(G, o, f)) { f.cuffT = (f.cuffT || 0) + dt; o.cuffing = .3; if (f.cuffT > .45) { f.cuffed = true; G.log.cuffs++; addSynergy(G, 12); say(G, 'cuff', o.id, 4); fxp(G, 'cuff', f.x, f.y, { life: .8 }); } }
   if (q?.k === 'atk' && q.f != null) { const T = G.foes[q.f]; if (T && alive(T) && sees(G, o, T)) { foe = T; bd = dist(o, T); } }
   const sprint = q?.k === 'move' && q.sprint === true, A = o.atk; if (q?.k === 'move') o.guard = q.sprint === 'guard' && !(o.guardCool > 0); const wantGuard = !!o.guard && q?.k !== 'cast' && !(o.guardCool > 0) && o.stam > 0;
@@ -208,7 +208,7 @@ function stepOp(G, o, dt) {
   // single stamina pool (stam 0-100): sprints and guards drain, zero stam still walks/takes cover, element moves refill slower
   if (sprint && o.vel > RUNAT) o.stam = Math.max(0, o.stam - 10 * dt);
   else if (!o.guarding && !o.wind && !o.melee && q?.k !== 'suppress') { regenStam(o, dt); if (o.winded > 0 && o.stam >= Math.max(A.cost * 2, 18)) o.winded = 0; }
-  if (foe && !sprint && drag !== 'fix' && !o.guarding && bd < A.range && !(q?.k === 'suppress') && !(q?.k === 'atk' && (q.f == null || (q.m && bd < 7)))) { shooting = true; turn(o, Math.atan2(foe.y - o.y, foe.x - o.x), 9 * dt);
+  if (foe && !sprint && (typeof mayFire !== 'function' || mayFire(G, o, foe)) && drag !== 'fix' && !o.guarding && bd < A.range && !(q?.k === 'suppress') && !(q?.k === 'atk' && (q.f == null || (q.m && bd < 7)))) { shooting = true; turn(o, Math.atan2(foe.y - o.y, foe.x - o.x), 9 * dt);
     const inert = foe.stun > 0 && team(G).some(p => dist(p, foe) < 1.6);
     if (!o.wind && !o.melee && !(o.pin > 0) && o.cool <= 0 && !(o.winded > 0) && !inert && Math.abs(angd(o.face, Math.atan2(foe.y - o.y, foe.x - o.x))) < .3) {
       if (o.stam < A.cost) { o.winded = 1.0; o.burstR = 0; o.cool = .4; }
@@ -281,6 +281,7 @@ function stepFoe(G, f, dt) {
     if (o.stun > 0 || o.frozen > 0 || o.winded > 0) sc += 1.4;
     if (!covered(G, o, f)) sc += .9;
     if (f.lastBy === o) sc += 1.1;
+    if (o.loose) sc += o.hug ? .8 : 2.4; // nobody is watching this one
     if (sc > bSc) { bSc = sc; tg = o; bd = d; }
   }
   if (tg) { f.aware = Math.min(1, f.aware + dt / (f.state === 'idle' ? .4 : .2) * (tg.peek ? .4 : 1)); f.last = { x: tg.x, y: tg.y }; turn(f, Math.atan2(tg.y - f.y, tg.x - f.x), 7 * dt); } else f.aware = Math.max(0, f.aware - dt * .25);

@@ -109,14 +109,14 @@ class Set3 { // everything built for one mission
       let p = this.props.get(t); if (t.obj && (t.seen || t.known)) { if (p && p.k !== t.obj) { S.remove(p); p = null; } const SK = SKIN[G.m.arena ? 'league' : G.m.look || G.m.id]?.[t.obj]; if (!p) { p = SK ? (GL.kits[SK] ??= propGeo(SK).mesh(GL.mat)).clone() : GL.kits[t.obj].clone(); p.k = t.obj; p.rotation.y = t.obj === 'shelf' ? ([1, -1].some(q => inb(G, t.x, t.y + q) && at(G, t.x, t.y + q).obj === 'shelf') ? Math.PI / 2 : 0) : t.obj === 'table' ? (hash(t.x, t.y) * 4 | 0) * Math.PI / 2 : (hash(t.x, t.y) - .5) * .3; this.props.set(t, p); S.add(p); } const j = t.jolt > 0 ? t.jolt * .25 : 0; p.position.set(t.x + .5 + (t.slid ? t.slid.x * t.slid.t : 0) + (Math.random() - .5) * j, 0, t.y + .5 + (t.slid ? t.slid.y * t.slid.t : 0) + (Math.random() - .5) * j); } else if (p) { S.remove(p); this.props.delete(t); }
       let c = this.stones.get(t); if (t.stone > 0) { if (c && !!c.frost !== !!t.frost) { S.remove(c); c = null; } if (!c) { const k = new Kit(); for (let i = 0; i < 4; i++) k.box(.46, .5 + hash(t.x, i) * .2, .46, t.frost ? (i % 2 ? '#8ce0ff' : '#4fa8e8') : (i % 2 ? '#8f6f58' : '#75563f'), (i % 2 - .5) * .46, 0, ((i >> 1) - .5) * .46, hash(i, t.y) * .4, 0, (hash(i, t.x) - .5) * .12); c = k.mesh(t.frost ? GL.ice : GL.mat); c.frost = !!t.frost; c.position.set(t.x + .5, 0, t.y + .5); this.stones.set(t, c); S.add(c); } c.scale.y = Math.min(1, (25 - t.stone) / .22) * Math.min(1, t.stone / .5) * (t.tall ? 2 : 1) + .01; } else if (c) { S.remove(c); this.stones.delete(t); } }
     for (const it of G.items) if (it.k === 'evidence') { const show = !it.got && at(G, it.x, it.y).seen; if (!this.ev) { const k = new Kit(); k.box(.5, .07, .36, '#f3e3b1', 0, .02, 0, .3).box(.44, .05, .3, '#fff8e2', .02, .09, 0, .45).box(.5, .02, .1, '#e03b3b', 0, .14, -.1, .3); this.ev = k.mesh(GL.mat); S.add(this.ev); } this.ev.visible = show; this.ev.position.set(it.x, .04 + Math.sin(now / 300) * .03, it.y); } else { if (!it.escort) { it.face = 1.2; it.wt = 0; } it.kind = 'host'; it.down = it.hp <= 0; }
-    const folk = [...G.ops, ...G.foes, ...G.items.filter(i => i.k === 'hostage')], V = this.view; for (const u of folk) { let m = this.men.get(u); if (!m) { this.men.set(u, m = new Fighter(S, u)); m.root.traverse(o => o.layers.set(1)); const b = m.blob = new THREE.Mesh(GL.blobG, GL.blobM); b.layers.set(1); b.renderOrder = -1; S.add(b); } const vis = u.team === 0 ? !u.sunk : u.team === 1 ? !u.sunk && (alive(u) ? ui.reveal || u.seen > .25 : at(G, u.x, u.y).seen) : (u.escort && u.follow) || at(G, u.x, u.y).seen; m.root.visible = m.blob.visible = !!vis; { const lie = u.down || u.cuffed, up = Math.max(0, m.S?.x?.up || 0), k = (lie ? .5 : .36) * (1 - up * .5); m.blob.position.set(u.x + .06, .025, u.y + .05); m.blob.scale.set(k * 1.1, 1, k); } m.update(V, G, u, now / 1000); m.root.scale.setScalar(BIG); m.root.position.set(u.x * (1 - BIG), 0, u.y * (1 - BIG)); m.S.hands = m.hands.map(h => [(h[0] - u.x) * BIG, (h[2] - u.y - h[1] * RISE) * BIG]); const r = this.rings.get(u); if (u.team === 0 || (u.team === 1 && (G.pitCmd || G.ffa))) { const q = r || (() => { const a = new THREE.Mesh(new THREE.RingGeometry(.36, .45, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: u.col || '#ff5a79', transparent: true, depthWrite: false })); a.renderOrder = -1; a.layers.set(1); S.add(a); this.rings.set(u, a); return a; })(); const rc = u.col || '#ff5a79'; if (q.lastCol !== rc) { q.material.color.set(rc); q.lastCol = rc; } q.position.set(u.x, .03, u.y); q.visible = alive(u) && !u.sunk; const on = ui.sel === u; q.scale.setScalar(on ? 1.22 : 1); q.material.opacity = on ? 1 : u.team ? .74 : .6; } else if (r) { r.visible = false; } }
+    const folk = [...G.ops, ...G.foes, ...G.items.filter(i => i.k === 'hostage')], V = this.view; for (const u of folk) { let m = this.men.get(u); if (!m) { this.men.set(u, m = new Fighter(S, u)); m.root.traverse(o => o.layers.set(1)); const b = m.blob = new THREE.Mesh(GL.blobG, GL.blobM); b.layers.set(1); b.renderOrder = -1; S.add(b); } const vis = u.team === 0 ? !u.sunk : u.team === 1 ? !u.sunk && (alive(u) ? ui.reveal || u.seen > .25 : at(G, u.x, u.y).seen) : (u.escort && u.follow) || at(G, u.x, u.y).seen; m.root.visible = m.blob.visible = !!vis; { const lie = u.down || u.cuffed, up = Math.max(0, m.S?.x?.up || 0), k = (lie ? .5 : .36) * (1 - up * .5); m.blob.position.set(u.x + .06, .025, u.y + .05); m.blob.scale.set(k * 1.1, 1, k); } m.update(V, G, u, now / 1000); m.root.scale.setScalar(BIG); m.root.position.set(u.x * (1 - BIG), 0, u.y * (1 - BIG)); m.S.hands = m.hands.map(h => [(h[0] - u.x) * BIG, (h[2] - u.y - h[1] * RISE) * BIG]); const r = this.rings.get(u); if (u.team === 0 || u.team === 1) { const q = r || (() => { const a = new THREE.Mesh(new THREE.RingGeometry(.36, .45, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: u.col || '#ff5a79', transparent: true, depthWrite: false })); a.renderOrder = -1; a.layers.set(1); S.add(a); this.rings.set(u, a); return a; })(); const rc = u.team === 1 && !G.arena && !G.pitCmd && !G.ffa ? (u.snipe ? '#ff8a3a' : '#ff2f5e') : u.col || '#ff5a79'; if (q.lastCol !== rc) { q.material.color.set(rc); q.lastCol = rc; } q.position.set(u.x, .03, u.y); q.visible = alive(u) && !u.sunk && (u.team === 0 || !!vis); const on = ui.sel === u; q.scale.setScalar(on ? 1.22 : 1); q.material.opacity = on ? 1 : u.team ? .74 : .6; } else if (r) { r.visible = false; } }
     const bo = G.mod === 'blackout'; this.moon.intensity = bo ? .26 : .6; if (this.hemi) this.hemi.intensity = bo ? .42 : .74;
     for (const l of this.lights) l.intensity *= Math.exp(-8 * dt);
     const LCOL = { fire: '#ff6a1f', water: '#38b8ff', air: '#5fe0b8', earth: '#f0a830', shock: '#9b6bff' };
     const glow = (x, y, z, I, col = '#ff6a1f') => {
       let l = this.lights[0];
       for (const c of this.lights) if (c.intensity < l.intensity) l = c;
-      if (I > l.intensity) { l.position.set(x, y, z); l.intensity = I; l.color.set(col); }
+      I *= .4; if (I > l.intensity) { l.position.set(x, y, z); l.intensity = I; l.color.set(col); }
     };
     for (const f of G.fx) if (f.t < .12) { if (f.k === 'boom' || f.k === 'flash') glow(f.x, 1.3, f.y, 2.5, '#ff8833'); else if (f.k === 'zap') glow(f.x, 1.1, f.y, 1.7, LCOL.shock); else if (f.k === 'pillar') glow(f.x, 1.2, f.y, 1.25, LCOL.fire); else if (f.k === 'imp' && f.el !== 'earth') glow(f.x, 1, f.y, 1.05, LCOL[f.el] || LCOL.fire); else if (f.k === 'muz') glow(f.x, 1, f.y, .55, LCOL[f.c] || '#ffd88a'); }
     for (const t of G.t) if (t.fire > 0 && t.seen && hash(t.x, t.y, G.time * 9 | 0) > .6) glow(t.x + .5, 1, t.y + .5, .8, LCOL.fire);
@@ -216,14 +216,14 @@ class View3 extends View {
     c.layers.set(0); if (fresh || view !== this.vk || this.fn % every === 0) { this.vk = view; c.layers.set(0); r.setRenderTarget(GL.rt); r.clear(); r.render(S.s, c); r.setRenderTarget(null); } r.clear(); r.render(GL.qs, c); c.layers.set(1); r.render(S.s, c);
     // ---- hand-drawn layer ----
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.W, this.H); g.setTransform(s, 0, 0, this.sy, this.ox + kx * s, this.oy + ky * this.sy);
-    if (ui.orders) for (const o of team(G)) if (o.poly) { const on = ui.sel === o; g.fillStyle = o.col + (on ? '24' : '12'); g.strokeStyle = o.col + (on ? '88' : '33'); g.lineWidth = .03; g.beginPath(); g.moveTo(o.x, o.y); for (let i = 0; i < o.poly.length; i += 2) g.lineTo(o.poly[i], o.poly[i + 1]); g.closePath(); g.fill(); g.stroke(); }
+    if (ui.orders) for (const o of team(G)) if (o.poly && ui.sel === o) { g.fillStyle = o.col + '12'; g.strokeStyle = o.col + '55'; g.lineWidth = .03; g.beginPath(); g.moveTo(o.x, o.y); for (let i = 0; i < o.poly.length; i += 2) g.lineTo(o.poly[i], o.poly[i + 1]); g.closePath(); g.fill(); g.stroke(); }
     this.ring(G); this.zones(G); this.core(G); this.exfil(G, t0); this.parts(G, 0); for (const f of hostile(G)) if (!(f.seen > .05) && f.ghost && G.time - f.ghost.t < 12) { g.strokeStyle = 'rgba(255,90,150,.95)'; g.lineWidth = .06; g.setLineDash([.14, .12]); g.beginPath(); g.arc(f.ghost.x, f.ghost.y, .36, 0, T2); g.stroke(); g.setLineDash([]); }
     for (const it of G.items) if (!it.got && (it.follow || at(G, it.x, it.y).seen)) { const vipHit = it.escort && G.time - (it.hitT ?? -9) < .5; g.strokeStyle = vipHit ? '#ff4d6d' : it.follow ? '#6cf0a8' : '#ffd84a'; g.lineWidth = .065; g.beginPath(); g.arc(it.x, it.y, .5 + Math.sin(t0 * 4) * .06, 0, T2); g.stroke(); if (it.escort) { const mx = it.max || 70; g.fillStyle = 'rgba(8,6,24,.84)'; g.fillRect(it.x - .44, it.y - 1.12, .88, .14); g.fillStyle = vipHit ? '#ff4d6d' : it.follow ? '#6cf0a8' : '#ffd84a'; g.fillRect(it.x - .41, it.y - 1.095, .82 * clamp(it.hp / mx, 0, 1), .09); g.font = '700 .26px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(8,6,24,.86)'; g.fillRect(it.x - .58, it.y - 1.4, 1.16, .25); g.fillStyle = it.follow ? '#6cf0a8' : '#ffd84a'; g.fillText((G.m.who || 'ESCORT').toUpperCase(), it.x, it.y - 1.27); } }
     for (const u of [...G.ops, ...G.foes]) { if (u.down || u.sunk || (u.team && !(u.seen > .25) && !ui.reveal && alive(u))) continue; const m = S.men.get(u), Q = m?.S; if (!Q) continue; if (u.cuffed) { if (at(G, u.x, u.y).seen) for (const [w, q] of [[.15, '#0b2a18'], [.08, '#6ff0a8']]) { g.strokeStyle = q; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(u.x - .12, u.y - .82); g.lineTo(u.x - .02, u.y - .72); g.lineTo(u.x + .18, u.y - .98); g.stroke(); } continue; }
-      this.ribbon(G, u, m, Q); g.save(); g.translate(u.x * (1 - BODY), u.y * (1 - BODY)); g.scale(BODY, BODY); this.gather(u, { hands: Q.hands.map(h => [h[0] / BODY, h[1] / BODY]) }, t0); if (u.guarding || u.guardT > 0) this.ward(u, t0); if (u.frozen > 0) this.iceBlock({ x: u.x, y: u.y - .3, id: u.id }); g.restore(); if (u.team === 1 && u.state !== 'idle' && u.aware >= 1) { g.fillStyle = '#ff3d81'; g.fillRect(u.x + .3, u.y - 1.4, .09, .2); g.fillRect(u.x + .3, u.y - 1.17, .09, .07); } }
+      this.ribbon(G, u, m, Q); g.save(); g.translate(u.x * (1 - BODY), u.y * (1 - BODY)); g.scale(BODY, BODY); this.gather(u, { hands: Q.hands.map(h => [h[0] / BODY, h[1] / BODY]) }, t0); if (u.guarding || u.guardT > 0) this.ward(u, t0); if (u.frozen > 0) this.iceBlock({ x: u.x, y: u.y - .3, id: u.id }); g.restore(); if (u.team === 1 && u.state === 'alert' && u.aware >= 1) { g.fillStyle = '#ff3d81'; g.fillRect(u.x + .3, u.y - 1.4, .09, .2); g.fillRect(u.x + .3, u.y - 1.17, .09, .07); } }
     for (const s of G.shots) if (s.inf === 'fire' && dt) for (let i = 0; i < 3; i++) this.add('fire', s.x + (Math.random() - .5) * .3, s.y - .4, -s.vx * .1, -s.vy * .1 - .6, .35, .26);
     for (const v of G.vort || []) { const f = v.kind === 'fire', k = Math.min(1, v.t * 4), out = clamp((v.t - v.life + .4) / .4, 0, .95); if (dt) for (let i = 0; i < 4; i++) { const a = Math.random() * T2, r = (.3 + Math.random() * .7) * v.size; this.add(f ? 'fire' : 'shard', v.x + Math.cos(a) * r, v.y - Math.random() * 1.6 * v.size + Math.sin(a) * r * .5, -Math.sin(a) * 5, Math.cos(a) * 2 - 1.2, .32, f ? .24 : .15, { drag: 1 }); } const n = beat(t0); this.twister(v.x, v.y + .3, 2.5 * v.size * k, 1.15 * v.size, n, out, f ? 'fire' : 'water'); this.twister(v.x, v.y + .2, 2.3 * v.size * k, .75 * v.size, n + 3, out, f ? 'fire' : 'air'); }
-    this.traps(G, t0); this.fields(G); this.shots(G, t0); this.streams(G, t0); this.lobs(G, t0); this.fxs(G, t0); this.parts(G, 1); for (const o of G.ops) if (o.down && !o.lost) { g.strokeStyle = '#ff5a78'; g.lineWidth = .1; g.beginPath(); g.arc(o.x, o.y, .6, -Math.PI / 2, -Math.PI / 2 + T2 * (o.bleed ?? 30) / 30); g.stroke(); if (o.rev > 0) { g.strokeStyle = '#7af0ac'; g.beginPath(); g.arc(o.x, o.y, .78, -Math.PI / 2, -Math.PI / 2 + T2 * o.rev / 2); g.stroke(); } } this.clouds(G, t0, 'smoke', INK.soot, .8); this.clouds(G, t0, 'steam', INK.mist, .86);
+    this.traps(G, t0); this.fields(G); this.shots(G, t0); this.streams(G, t0); this.lobs(G, t0); this.fxs(G, t0); this.parts(G, 1); for (const o of G.ops) if (o.down && !o.lost) { g.strokeStyle = '#ffffff'; g.lineWidth = .1; g.beginPath(); g.arc(o.x, o.y, .6, -Math.PI / 2, -Math.PI / 2 + T2 * (o.bleed ?? 30) / 30); g.stroke(); if (o.rev > 0) { g.strokeStyle = '#7af0ac'; g.beginPath(); g.arc(o.x, o.y, .78, -Math.PI / 2, -Math.PI / 2 + T2 * o.rev / 2); g.stroke(); } } this.clouds(G, t0, 'smoke', INK.soot, .5); this.clouds(G, t0, 'steam', INK.mist, .4); this.punch(G, ui);
     for (const f of G.fx) if (f.k === 'ping') { const k = f.t / f.life; g.strokeStyle = `rgba(255,205,96,${1 - k})`; g.lineWidth = .09; g.beginPath(); g.arc(f.x, f.y, .2 + k * .7, 0, T2); g.stroke(); }
     for (const o of team(G)) { const a = o.face, r = ui.sel === o ? .62 : .52; g.fillStyle = o.col; g.strokeStyle = '#0a1230'; g.lineWidth = .04; g.beginPath(); g.moveTo(o.x + Math.cos(a) * (r + .16), o.y + Math.sin(a) * (r + .16)); g.lineTo(o.x + Math.cos(a - .28) * r, o.y + Math.sin(a - .28) * r); g.lineTo(o.x + Math.cos(a + .28) * r, o.y + Math.sin(a + .28) * r); g.closePath(); g.stroke(); g.fill(); }
     if (!ui.orders) return; this.sources(G, ui, t0); this.marks(G, ui, t0); this.steps(G, ui); if (ui.aim) this.aim(G, ui);
@@ -233,14 +233,12 @@ class View3 extends View {
       if (!u.team && gotHit) {
         const k = 1 - hitAgo / .75, r = .48 + (1 - k) * .38;
         g.save(); g.strokeStyle = `rgba(255,77,109,${(k * .95).toFixed(2)})`; g.lineWidth = .09 * k + .04;
-        g.beginPath(); g.arc(u.x, u.y, r, 0, T2); g.stroke();
-        g.fillStyle = `rgba(255,77,109,${(k * .28).toFixed(2)})`; g.beginPath(); g.arc(u.x, u.y, .46, 0, T2); g.fill();
         if (u.hitA !== undefined) {
           const from = u.hitA + Math.PI;
           g.strokeStyle = `rgba(255,232,122,${k.toFixed(2)})`; g.lineWidth = .11; g.beginPath(); g.arc(u.x, u.y, .62, from - .55, from + .55); g.stroke();
           g.fillStyle = `rgba(255,77,109,${k.toFixed(2)})`; g.beginPath(); g.moveTo(u.x + Math.cos(from) * .88, u.y + Math.sin(from) * .88); g.lineTo(u.x + Math.cos(from - .25) * .62, u.y + Math.sin(from - .25) * .62); g.lineTo(u.x + Math.cos(from + .25) * .62, u.y + Math.sin(from + .25) * .62); g.closePath(); g.fill();
         }
-        if (hitAgo < .45 && u.lastBy && alive(u.lastBy) && u.lastBy.seen > .25) {
+        if (0 && u.lastBy && alive(u.lastBy) && u.lastBy.seen > .25) {
           g.strokeStyle = `rgba(255,77,109,${((1 - hitAgo / .45) * .75).toFixed(2)})`; g.lineWidth = .045; g.setLineDash([.16, .12]);
           g.beginPath(); g.moveTo(u.lastBy.x, u.lastBy.y - .3); g.lineTo(u.x, u.y - .3); g.stroke(); g.setLineDash([]);
         }
@@ -249,7 +247,7 @@ class View3 extends View {
       const crowded = !u.team && ops.some(o => o !== u && dist(o, u) < 1.25);
       const flanked = !u.team && hostile(G).some(f => f.seen > .35 && sees(G, f, u) && Math.abs(angd(u.face, Math.atan2(f.y - u.y, f.x - u.x))) > 1.25);
       const pitFoe = u.team === 1 && (G.pitCmd || G.ffa);
-      const showBar = u.hp < u.max || u.stun > 0 || gotHit || flanked || pitFoe || (!u.team && (u.stam < 94 || u.winded > 0 || u.retreating || u.react?.k === 'cover' || crowded || ui.sel === u));
+      const showBar = u.hp < u.max * .995 || gotHit || pitFoe || (!u.team && ui.sel === u);
       if (showBar) bars.push({ u, x: u.x, y: u.y - 1.5, dy: 0, gotHit, hitAgo, crowded, pitFoe, flanked });
       if (u.stun > .2) { g.strokeStyle = '#ffe36b'; g.lineWidth = .06; for (let i = 0; i < 3; i++) { const a = t0 * 5 + i * 2.1; g.beginPath(); g.arc(u.x + Math.cos(a) * .3, u.y - .92 + Math.sin(a) * .1, .05, 0, T2); g.stroke(); } }
     }
@@ -261,30 +259,30 @@ class View3 extends View {
     }
     for (const { u, x, y, dy, gotHit, hitAgo, crowded, pitFoe, flanked } of bars) {
       const by = y + dy, hot = gotHit && hitAgo < .35, selOn = ui.sel === u;
-      if (u.hp < u.max || u.stun > 0 || gotHit || selOn || crowded || pitFoe || u.hug || flanked) {
+      {
         g.fillStyle = hot ? 'rgba(255,77,109,.92)' : 'rgba(8,6,24,.82)';
         g.fillRect(x - .44, by - .01, .88, .15);
         if (selOn && !hot) { g.strokeStyle = '#ffffff'; g.lineWidth = .03; g.strokeRect(x - .44, by - .01, .88, .15); }
         const hpCol = u.team ? (u.col || '#ff4d8d') : hot ? '#fff6d6' : u.hp < u.max * .35 ? '#ff6b5a' : '#7af0ac';
-        g.fillStyle = hpCol; g.fillRect(x - .41, by + .015, .82 * Math.max(0, u.hp) / u.max, .1);
+        const hv = u._hv = Math.max(u.hp, (u._hv ?? u.hp) - (hitAgo > .35 ? u.max * (this.dt || 0) * .9 : 0)); g.fillStyle = '#fff3d0'; g.fillRect(x - .41, by + .015, .82 * clamp(hv / u.max, 0, 1), .1); g.fillStyle = hpCol; g.fillRect(x - .41, by + .015, .82 * Math.max(0, u.hp) / u.max, .1);
         if (!u.team || pitFoe) { g.fillStyle = u.col || '#ff5a79'; g.fillRect(x - .55, by - .01, .09, .15); }
-        if (!u.team && u.id !== 'plain') {
+        if (selOn && u.id !== 'plain') {
           const dReady = !(powerT(G, u, 'dash') > 0);
           g.fillStyle = dReady ? '#5fe0b8' : '#3a4668';
           g.beginPath(); g.arc(x + .54, by + .065, .055, 0, T2); g.fill();
         }
       }
-      if (!u.team && (u.stam < 94 || u.winded > 0)) {
+      if (selOn && (u.stam < 94 || u.winded > 0)) {
         const w = u.winded > 0; g.fillStyle = 'rgba(8,6,24,.78)'; g.fillRect(x - .44, by + .15, .88, .07);
         g.fillStyle = w ? (Math.sin(t0 * 14) > 0 ? '#ff8d4a' : '#ff5522') : '#ffd23f'; g.fillRect(x - .41, by + .165, .82 * clamp(u.stam / 100, 0, 1), .04);
       }
-      if (flanked) {
+      if (0) {
         g.font = '800 .24px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillStyle = '#c9233c'; g.fillRect(x - .44, by - .3, .88, .25); g.fillStyle = '#ffe27a'; g.fillText('FLANKED!', x, by - .17);
-      } else if (!u.team && (u.retreating || u.react?.k === 'cover')) {
+      } else if (0) {
         g.font = '700 .25px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillStyle = 'rgba(8,6,24,.86)'; g.fillRect(x - .6, by - .32, 1.2, .28); g.fillStyle = '#ffe27a'; g.fillText('RETREATING', x, by - .17);
-      } else if (!u.team && u.hug && selOn && !gotHit) {
+      } else if (0) {
         g.font = '700 .22px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillStyle = 'rgba(14,32,64,.88)'; g.fillRect(x - .36, by - .26, .72, .22); g.fillStyle = '#8ce0ff'; g.fillText('COVER', x, by - .145);
       } else if (pitFoe || (!u.team && (selOn && ops.some(o => o !== u && dist(o, u) < 1.6)))) {

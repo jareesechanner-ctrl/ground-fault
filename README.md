@@ -34,9 +34,13 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `tactics.js`, `motion.js`, `arts.js`, `watch.js`, `locks.js` | Combos, movement, close combat, cover and peeking, locked doors |
 | `gunmen.js` | Ordinary gunmen: elemental tools, rolling clear, pinning and flanking, how smart they are |
 | `close.js` | Martial artists on both sides: swordsmen, staff, sticks, chain. Also how slowly missions run |
-| `stakes.js` | Being pinned, hits from behind, sound rings, weather that comes from the campaign |
+| `stakes.js` | Being pinned, sound rings, weather that comes from the campaign |
 | `bend.js` | Drag bending, stream fusions, barriers, dash, field conditions, Endless Gauntlet |
 | `breath.js` | Stamina, Winded, cooldowns and the waiting rule for bends, dashes and abilities. All the numbers are in `TIRE` at the top |
+| `duel.js` | Breathers, surprise hits, sentries, people diving for cover, snipers. Shots before a rest are in `CLIP` at the top, the sniper's numbers are in `SNIPE` |
+| `street.js` | Crew size limits per job, retainers, raids, injuries, and why people leave |
+| `feel.js` | Hit pauses, shake, slow motion on the last enemy, footsteps, and smooth drawing between steps |
+| `clear.js`, `duelview.js` | What the mouse shows, sentry lines, the sniper's aim, and the one label each person gets |
 | `clean.js`, `arms.js` | Labels and attack markers in missions, weapons people carry |
 | `blast.js` | How fire and wind look, plus flat fallbacks for water and stone |
 | `solid.js` | Water, stone and ice as real 3D objects in the room |
@@ -44,6 +48,9 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `pitbody.js`, `pitfx.js` | Pit fighter bodies and pit effects |
 | `traits.js`, `elite.js` | Element strengths and shields, enemy shapers |
 | `zones.js`, `arena.js` | Zone control, Ring League, generator defence |
+| `chunky.js` | The low-poly bodies, and the outline colour for each side |
+| `masks.js` | Masks, hoods, helmets, hair, and who wears what |
+| `cloaks.js`, `cloth.js` | Clan cloaks and marks, and how the cloth moves |
 | `view3.js`, `kit.js`, `fighter.js`, `render.js`, `body.js` | 3D view, materials, characters, effects |
 
 Scripts load in the order listed in `index.html`, and that order matters. Later files wrap functions from earlier ones, so do not reorder or merge them.

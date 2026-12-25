@@ -78,7 +78,6 @@ function rivalBark(G, f, cat, cd = 5.5) {
   f.bark = { s, t: G.time, col: f.col || '#ff5a79' };
   if ((G.sayT?.rival ?? -99) <= G.time - 6.5 && (f.seen > .35 || G.pitCmd)) {
     G.sayT.rival = G.time;
-    G.radio.push({ who: 'rival_' + f.id, call: f.call || f.name, bg: f.col || '#c9332a', rival: f, s, t: G.time });
   }
 }
 const TABLE = [

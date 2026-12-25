@@ -99,7 +99,7 @@ class View {
     for (const f of G.fx) if (f.k === 'ping') { const k = f.t / f.life; g.strokeStyle = `rgba(224,176,74,${1 - k})`; g.lineWidth = .08; g.beginPath(); g.arc(f.x, f.y, .2 + k * .7, 0, T2); g.stroke(); }
     const vg = g.createRadialGradient(this.cx, this.cy, this.W * .3 / s, this.cx, this.cy, Math.hypot(this.W, this.H) * .56 / s); vg.addColorStop(0, 'rgba(4,8,34,0)'); vg.addColorStop(1, 'rgba(4,8,34,.5)'); if (this.z > 1.05) { g.fillStyle = vg; g.fillRect(-9, -9, G.w + 18, G.h + 18); }
     if (ui.orders) { this.marks(G, ui, t0); if (ui.aim) this.aim(G, ui); }
-    if (!ui.orders) return; for (const u of [...team(G), ...hostile(G).filter(f => f.seen > .5)]) { const pitFoe = u.team === 1 && (G.pitCmd || G.ffa); if (u.hp < u.max || u.stun > 0 || pitFoe) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(u.x - .4, u.y - 1.62, .8, .1); g.fillStyle = u.team ? (u.col || '#ff4d8d') : '#7af0ac'; g.fillRect(u.x - .4, u.y - 1.62, .8 * Math.max(0, u.hp) / u.max, .11); if (pitFoe) { g.font = '700 .26px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = u.col || '#ff5a79'; g.fillText((u.call || u.name).toUpperCase(), u.x, u.y - 1.82); } } if (u.stun > .2) { g.strokeStyle = '#ffe36b'; g.lineWidth = .06; for (let i = 0; i < 3; i++) { const a = t0 * 5 + i * 2.1; g.beginPath(); g.arc(u.x + Math.cos(a) * .3, u.y - 1.4 + Math.sin(a) * .1, .05, 0, T2); g.stroke(); } } }
+    if (!ui.orders) return; for (const u of [...team(G), ...hostile(G).filter(f => f.seen > .5)]) { const pitFoe = u.team === 1 && (G.pitCmd || G.ffa); if (u.hp < u.max || u.stun > 0 || pitFoe) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(u.x - .4, u.y - 1.62, .8, .1); g.fillStyle = u.team ? (u.col || '#ff4d8d') : '#7af0ac'; g.fillRect(u.x - .4, u.y - 1.62, .8 * Math.max(0, u.hp) / u.max, .11); if (pitFoe) { g.font = '700 .23px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = u.col || '#ff5a79'; g.fillText((u.call || u.name).toUpperCase(), u.x, u.y - 1.82); } } if (u.stun > .2) { g.strokeStyle = '#ffe36b'; g.lineWidth = .06; for (let i = 0; i < 3; i++) { const a = t0 * 5 + i * 2.1; g.beginPath(); g.arc(u.x + Math.cos(a) * .3, u.y - 1.4 + Math.sin(a) * .1, .05, 0, T2); g.stroke(); } } }
     this.barks(G, t0);
   }
   // ---- people: a jointed 3D skeleton (forward, side, up) posed in code and projected into the scene ----
@@ -391,7 +391,7 @@ class View {
     g.font = '700 .78px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = .16; g.strokeStyle = '#081024'; g.strokeText('EXFIL', x, y + .04); g.fillStyle = c; g.fillText('EXFIL', x, y + .04);
     if (hot && vip) { g.strokeStyle = 'rgba(108,240,168,.45)'; g.lineWidth = .05; g.setLineDash([.22, .22]); g.beginPath(); g.moveTo(vip.x, vip.y); g.lineTo(x, y); g.stroke(); g.setLineDash([]); }
     g.restore(); }
-  steps(G, ui) { const g = this.g, o = ui.sel, m = this.num = clamp(1.6 - (this.z - 1) * .6, 1, 1.45); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const t of G.t) { const L = t.lock && (t.known || t.seen) && locked(t); if (!L) continue; const x = t.x + .5, y = t.y + .2; g.fillStyle = '#0a1230'; g.beginPath(); g.arc(x, y, .46, 0, T2); g.fill(); g.strokeStyle = L.col; g.lineWidth = .09; g.stroke(); g.fillStyle = L.col; g.fillRect(x - .2, y - .04, .4, .27); g.lineWidth = .08; g.beginPath(); g.arc(x, y - .05, .13, Math.PI, 0); g.stroke(); if (t.lockP > 0) { g.strokeStyle = '#fff'; g.lineWidth = .13; g.beginPath(); g.arc(x, y, .6, -Math.PI / 2, -Math.PI / 2 + T2 * t.lockP); g.stroke(); } }
+  steps(G, ui) { const g = this.g, o = ui.sel, m = this.num = clamp(1.6 - (this.z - 1) * .6, 1, 1.45); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const t of G.t) { const L = t.lock && (t.known || t.seen) && locked(t); if (!L) continue; const x = t.x + .5, y = t.y + .2; g.fillStyle = '#0a1230'; g.save(); g.translate(x, y); g.scale(ui.playing ? .55 : .8, ui.playing ? .55 : .8); g.translate(-x, -y); g.beginPath(); g.arc(x, y, .46, 0, T2); g.fill(); g.strokeStyle = L.col; g.lineWidth = .09; g.stroke(); g.fillStyle = L.col; g.fillRect(x - .2, y - .04, .4, .27); g.lineWidth = .08; g.beginPath(); g.arc(x, y - .05, .13, Math.PI, 0); g.stroke(); g.restore(); if (t.lockP > 0) { g.strokeStyle = '#fff'; g.lineWidth = .13; g.beginPath(); g.arc(x, y, .6, -Math.PI / 2, -Math.PI / 2 + T2 * t.lockP); g.stroke(); } }
     for (const u of team(G)) if (u.stuck && locked(u.stuck)) { const L = locked(u.stuck); g.fillStyle = L.col; g.font = '700 .42px "Barlow Condensed",sans-serif'; g.lineWidth = .12; g.strokeStyle = '#0a1230'; const s = 'Waiting for ' + G.ops.find(p => p.id === L.who)?.call || 'force it'; g.strokeText(s, u.x, u.y + .75); g.fillText(s, u.x, u.y + .75); }
     this.nums = []; if (!o || o.down) return; let p = [o.x, o.y], used = []; o.orders.forEach((q, i) => { if (q.k === 'move') p = q.path[q.path.length - 1]; if (q.auto) return; let [x, y] = q.x !== undefined ? [q.x, q.y] : p; if (q.k !== 'move') { x += .42; y -= .42; } while (used.some(e => Math.hypot(e[0] - x, e[1] - y) < .55 * m)) x += .56 * m; used.push([x, y]); this.nums.push([x, y, i]); const on = ui.cur === i; g.fillStyle = on ? '#ffffff' : o.col; g.strokeStyle = '#0a1230'; g.lineWidth = .07; g.beginPath(); g.arc(x, y, (on ? .37 : .29) * m, 0, T2); g.fill(); g.stroke(); g.fillStyle = '#0a1230'; g.font = `700 ${(on ? .52 : .44) * m}px "Barlow Condensed",sans-serif`; g.fillText(i + 1, x, y + .02); }); }
   icon(d, x, y, z, col) { const g = this.g; let p = P2D.get(d); if (!p) { p = new Path2D(d); P2D.set(d, p); } g.fillStyle = '#0a1a50e6'; g.beginPath(); g.arc(x, y, z * .52, 0, T2); g.fill(); g.strokeStyle = col; g.lineWidth = .04; g.stroke(); g.save(); g.translate(x - z * .33, y - z * .33); g.scale(z * .66 / 24, z * .66 / 24); g.lineWidth = 2.2; g.lineJoin = g.lineCap = 'round'; g.stroke(p); g.restore(); }
@@ -428,6 +428,7 @@ class View {
     const g = this.g, sq = team(G), free = !!G.m?.freeBend, hot = ui.aim?.a === 'bend';
     const els = new Set(free ? ['fire', 'water', 'earth', 'air'] : sq.map(o => o.id));
     if (!els.size) return;
+    if (ui.playing && !hot) return;
     const ref = ui.sel && !ui.sel.down ? ui.sel : sq[0];
     const pulse = .5 + .5 * Math.sin(t0 * 4.5);
     g.save();
@@ -472,8 +473,8 @@ class View {
       if (!u.bark || !alive(u)) continue;
       if (u.team && !(u.seen > .35) && !G.pitCmd) continue;
       const age = G.time - u.bark.t;
-      if (age < 0 || age > 3.4) continue;
-      const al = Math.min(1, age * 6, (3.4 - age) * 2.2);
+      if (age < 0 || age > 1.8) continue;
+      const al = Math.min(1, age * 8, (1.8 - age) * 2.6) * .58;
       const col = u.bark.col || u.col || '#ff5a79';
       const who = (u.call || u.name || 'RIVAL').toUpperCase();
       const txt = u.bark.s || '';
