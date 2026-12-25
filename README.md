@@ -27,6 +27,7 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `campaign.js` | Money, honor, safety, economy, rivals, injuries, trust, league results |
 | `firm.js` | Upgrades and prices, league crews, pit fighters, personality, marketing lessons |
 | `gear.js` | Element gear, things to throw, the newer moves, fighters with no element, room size |
+| `pit.js`, `pitview.js` | The live pit fight: rules and brain, then the 3D room, keys and screens. `hq.js` opens it for pit jobs |
 | `hq.js` | Campaign screens |
 | `ui.js` | Home, briefing, mission controls, debrief |
 | `sim.js` | Core simulation: sight, movement orders, damage, enemy behaviour |
