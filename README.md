@@ -1,8 +1,8 @@
 # Ground Fault
 
-A pause-and-plan tactical squad game in a neon city. Draw routes for four elemental fighters, stack on doors, set go-codes, press play and live with what you missed.
+A pause-and-plan tactical squad game in a neon city. Draw routes for your squad, stack on doors, set go-codes, press play and live with what you missed.
 
-The campaign runs twelve nights. You run a private crew and the city guard, bid against rival firms, fight in the Ring League, train and recruit people, and find out who buried your old team.
+The campaign runs twelve nights. You start alone, build a family firm that runs the city guard, bid against rival firms, climb a league that carries on with or without you, buy gear, market yourself, and find out who else signed the order that killed your old team.
 
 ## Play it
 
@@ -20,10 +20,13 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | --- | --- |
 | `story.js` | Story scenes, choices, endings, contracts, recruits, two campaign maps |
 | `banter.js` | What people shout, chat about and say at supper |
-| `people.js` | Clothes, faces, habits, portraits |
+| `people.js` | Clothes, habits, how portraits are framed |
+| `faces/` | Portraits. `name.webp` has a background, `name-cut.webp` is cut out |
 | `places.js` | Pixel backdrops and the city skyline |
 | `data.js` | Missions, maps, fighters, abilities, enemies |
-| `campaign.js` | Money, honor, safety, economy, rivals, injuries, trust |
+| `campaign.js` | Money, honor, safety, economy, rivals, injuries, trust, league results |
+| `firm.js` | Upgrades and prices, league crews, pit fighters, personality, marketing lessons |
+| `gear.js` | Element gear, things to throw, the newer moves, fighters with no element, room size |
 | `hq.js` | Campaign screens |
 | `ui.js` | Home, briefing, mission controls, debrief |
 | `sim.js` | Core simulation: sight, movement orders, damage, enemy behaviour |

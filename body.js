@@ -19,6 +19,7 @@ const BUILD = {
   gale:  { h: 1.08, sh: .135, wa: .085, ar: .052, lg: .068, hd: .128, top: '#1d3a38', sleeve: 1, fore: '#132624', pants: '#182c2e', boot: '#0c1516', vest: '#0f2422', trim: '#ff2f7e', hair: '#142220', wide: 1.3 },
   mason: { h: 1, sh: .21, wa: .155, ar: .086, lg: .1, hd: .134, top: '#4a3218', sleeve: 1, fore: '#2c1d0e', pants: '#2c2013', boot: '#150e08', vest: '#2f1f0f', trim: '#ff2f7e', hair: '#1a120a', pads: 1 },
   rime:  { h: 1.06, sh: .165, wa: .11, ar: .062, lg: .076, hd: .13, top: '#15305e', sleeve: 1, fore: '#0d1f40', pants: '#0f1d38', boot: '#080f1f', vest: '#0c1b38', trim: '#ff2f7e', hair: '#0c1b38', coat: '#12305f' },
+  plain:  { h: 1.02, sh: .16, wa: .108, ar: .06, lg: .076, hd: .13, top: '#4a586c', sleeve: 1, fore: '#2a3442', pants: '#262d3a', boot: '#10141c', vest: '#2a3442', trim: '#dfe4f2', hair: '#1a141c' },
   host:   { h: 1, sh: .14, wa: .092, ar: .054, lg: .07, hd: .128, top: '#f4eedd', sleeve: 1, fore: '#46b98f', pants: '#2d6e57', boot: '#f4eedd', vest: 0, trim: '#46b98f', hair: '#1a0f0c', puff: 1 },
 };
 // built to be read at thumbnail size: big head, hands and boots, thick limbs
@@ -77,7 +78,7 @@ Object.assign(View.prototype, {
     if (u.cuffed) S2([-.17, -.04, .5], [-.17, .04, .5], { hip: .25, lean: .3, tw: 0, fl: [-.14, -.1, 0], fr: [-.14, .1, 0], k: 90, z: 1 });
     if (u.vault) { const k = u.vault.t, s = Math.sin(Math.min(1, k) * Math.PI); if (u.vault.dive) S2([.5, -.14, .8], [.5, .14, .8], { up: s * .42, pitch: 0, hip: .4, lean: .75, tw: 0, fl: [-.3, -.08, .5 * s + .05], fr: [-.38, .1, .55 * s + .05], k: 520, z: .75 }); else if (u.vault.fast && u.id === 'air') S2([.1, -.42, .9], [.1, .42, .9], { up: s * .95, hip: .5, lean: .15, side: 0, tw: .2, fl: [.28, -.06, .5 * s + .05], fr: [-.3, .1, .62 * s + .05], k: 620, z: .8 }); else if (u.vault.fast) S2([.12, -.34, .26], [-.05, .4, .92], { up: s * .5, hip: .42, lean: .3, side: -.4 * s, tw: .3, fl: [.3, .1, .62 * s + .05], fr: [.05, .3, .7 * s + .05], k: 620, z: .8 }); else S2([.3, -.16, .34], [.3, .16, .34], { up: s * .48, hip: .34, lean: .5, tw: 0, fl: [.12, -.12, .5 * s + .05], fr: [-.16, .13, .42 * s + .05], k: 420, z: .85 }); }
     if (u.down) S2([.12, -.4, .82], [-.02, .42, .98], { pitch: 1.5, hip: .54, lean: 0, tw: .2, fl: [.08, -.15, 0], fr: [.0, .18, .1], k: 90, z: .8 });
-    return P; },
+    if (u.strike > 0 && !arm) { for (const f of [P.fl, P.fr]) f[0] *= 1.24; if (st !== 'air') P.hip = Math.max(.3, P.hip - .03); } return P; },
 
   rig(G, u, t0) { let S = this.rigs.get(u); const P = this.pose(u, t0), full = Math.min(.1, this.dt || 0), J = ['L0', 'L1', 'L2', 'R0', 'R1', 'R2', 'hip', 'lean', 'side', 'tw', 'pitch', 'root', 'up'], want = k => k[0] === 'L' ? P.L[+k[1]] : k[0] === 'R' ? P.R[+k[1]] : P[k];
     if (!S) { S = { v: {}, x: {}, fa: u.face, ha: u.face, lg: u.face, sw: 0, cx: 0, cy: 0, cvx: 0, cvy: 0, px: u.x, py: u.y, tr: [], hitN: u.hitN, feet: [P.fl, P.fr].map(f => { const c = Math.cos(u.face), s = Math.sin(u.face); return { x: u.x + (f[0] * c - f[1] * s) * BODY, y: u.y + (f[0] * s + f[1] * c) * BODY, z: 0, sw: -1, sx: 0, sy: 0 }; }) }; for (const k of J) { S.x[k] = want(k); S.v[k] = 0; } this.rigs.set(u, S); }

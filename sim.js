@@ -6,7 +6,7 @@ const WALLS = { '#': 'concrete', '=': 'drywall', P: 'polymer', G: 'glass' };
 const FLOORS = { '.': 'concrete', ':': 'road', ',': 'lab', w: 'timber', g: 'grate', o: 'deep', '~': 'lab' };
 const OBJ = { c: 'crate', k: 'bench', B: 'drum', s: 'shelf', t: 'table', V: 'car' };
 
-function newGame(m, load = {}, seed = 7) {
+function newGame(m, load = {}, seed = 7) { m = roomy(m);
   const h = m.map.length, w = m.map[0].length;
   const G = { m, w, h, t: [], ops: [], foes: [], shots: [], fx: [], items: [], time: 0, codes: [], radio: [], dirty: true, bpDirty: true, over: null, seed,
     log: { cast: 0, waste: [], flank: 0, hits: 0, slip: 0, shock: 0, selfshock: 0, mat: [], smoke: 0, rubble: 0, combos: {}, cuffs: 0, downs: 0, splash: 0, burn: 0, doors: {}, syncs: 0, dry: 0 }, gasT: 0, sayT: {}, newContact: false };
@@ -30,9 +30,9 @@ function newGame(m, load = {}, seed = 7) {
   for (const [tag, a, b, c, d] of m.tags) for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) at(G, x, y).tags[tag] = 1;
   G.halon = m.tags.filter(q => q[0] === 'halon').map(q => ({ r: q.slice(1), heat: 0, done: false }));
   for (const [a, b, c, d] of m.unknown) for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) at(G, x, y).known = false;
-  DATA.ops.forEach((o, i) => { const s = spawns[i]; G.ops.push({ ...o, team: 0, max: o.hp, x: s[0], y: s[1], face: -Math.PI / 2, stam: 100, chi: o.ch + (load[o.id] || 0), orders: [], stun: 0, cool: 0, px: 0, py: 0, wt: 0, look: null, down: false, doorT: 0, cast: 0, dryShots: 0, blind: 0, ping: [] }); });
+  DATA.ops.forEach((o, i) => { const s = spawns[i]; G.ops.push({ ...o, team: 0, max: o.hp, x: s[0], y: s[1], face: -Math.PI / 2, stam: 100, chi: o.ch + (load[o.id] || 0), orders: [], stun: 0, cool: 0, px: 0, py: 0, wt: 0, look: null, down: false, doorT: 0, cast: 0, dryShots: 0, blind: 0, ping: [], bag: { ...(o.bag || {}) }, used: {} }); });
   for (const f of G.foes) { let best = 0; for (let k = 0; k < 8; k++) { const a = k * T2 / 8, r = ray(G, f.x, f.y, a, 7); const v = r + (Math.sin(a) > .5 ? 1.5 : 0); if (v > best) { best = v; f.face = a; } } f.post = f.face; }
-  if (m.zones) zoneSetup(G); if (m.core) standSetup(G); if (m.arena) arenaSetup(G); see(G); return G;
+  if (G.ops.length === 1 && G.ops[0].id === 'earth') G.ops[0].discs += 5; foeKit(G); if (m.zones) zoneSetup(G); if (m.core) standSetup(G); if (m.arena) arenaSetup(G); if (m.pit) { for (const t of G.t) t.seen = t.known = true; for (const f of G.foes) Object.assign(f, { aware: 1, state: 'fight', seen: 1, met: true, cool: 1.4, face: Math.PI / 2 }); } see(G); return G;
 }
 const VOID = { x: -9, y: -9, floor: 'concrete', wall: 'concrete', door: null, obj: null, stone: 0, fire: 0, water: 0, ice: 0, smoke: 0, steam: 0, live: 0, fuel: 0, tags: {} }; // beyond the edge of the map there is only wall
 const at = (G, x, y) => x >= 0 && y >= 0 && x < G.w && y < G.h ? G.t[(y | 0) * G.w + (x | 0)] : VOID;
@@ -44,7 +44,7 @@ const TW = .17, joins = (G, x, y) => { if (!inb(G, x, y)) return false; const n 
 function slab(G, t, x, y) { const u = x - t.x - .5, v = y - t.y - .5, U = Math.abs(u), W = Math.abs(v); if ((t.obj === 'shelf' || (t.stone > 0 && t.tall)) && !t.wall) return U < .46 && W < .46; if (t.door && !t.wall) return joins(G, t.x, t.y - 1) && joins(G, t.x, t.y + 1) ? U < .11 : W < .11; const sx = u < 0 ? -1 : 1, sy = v < 0 ? -1 : 1; if (U < TW && W < TW) return true; if (W < TW && joins(G, t.x + sx, t.y)) return true; if (U < TW && joins(G, t.x, t.y + sy)) return true; return isWall(G, t.x + sx, t.y) && isWall(G, t.x, t.y + sy) && isWall(G, t.x + sx, t.y + sy); }
 const gas = t => t.smoke + t.steam;
 const earthy = t => !!t && (t.floor === 'concrete' || t.floor === 'road');
-const fxp = (G, k, x, y, o = {}) => G.fx.push({ k, x, y, t: 0, life: .5, ...o });
+const fxp = (G, k, x, y, o = {}) => (o.el === 'plain' && (o.el = 'earth'), G.fx.push({ k, x, y, t: 0, life: .5, ...o }));
 const alive = u => u.hp > 0 && !u.down && !u.cuffed;
 const team = G => G.ops.filter(alive), hostile = G => G.foes.filter(alive);
 
@@ -100,14 +100,15 @@ function smooth(G, p, virt) { // string pulling so tap-moves walk straight
   while (i < p.length - 1) { let j = p.length - 1; while (j > i + 1 && !free(p[i], p[j])) j--; out.push(p[j]); i = j; } return out;
 }
 // ---- orders (called by the UI) ----
-const planPos = o => { for (let i = o.orders.length - 1; i >= 0; i--) if (o.orders[i].k === 'move') { const p = o.orders[i].path; return { x: p[p.length - 1][0], y: p[p.length - 1][1] }; } return { x: o.x, y: o.y }; };
+const planPos = o => { for (let i = o.orders.length - 1; i >= 0; i--) if (o.orders[i].a === 'ride') return { x: o.orders[i].x, y: o.orders[i].y }; else if (o.orders[i].k === 'move') { const p = o.orders[i].path; return { x: p[p.length - 1][0], y: p[p.length - 1][1] }; } return { x: o.x, y: o.y }; };
 const virtual = G => { const s = new Set(); for (const o of G.ops) for (const q of o.orders) if (q.k === 'cast' && (q.a === 'breach' || q.a === 'blast')) { const t = at(G, q.x, q.y); if (q.a === 'breach' ? t.wall !== 'polymer' : t.door) s.add((q.y | 0) * G.w + (q.x | 0)); } return s; };
 function orderMove(G, o, x, y, sprint, fresh) { if (!inb(G, x, y)) return false; RUN = sprint === true; JUMP = o.id === 'air'; const p = planPos(o), v = virtual(G), path = smooth(G, astar(G, p.x, p.y, x, y, v), v); if (!path || path.length < 2) return false; path.shift(); sprint ||= false; const l = o.orders[o.orders.length - 1]; if (!fresh && l?.k === 'move' && !l.auto && l.sprint === sprint) l.path.push(...path); else o.orders.push({ k: 'move', path, sprint }); return true; }
 function callCode(G, c) { const w = team(G).filter(o => o.orders[0]?.k === 'hold' && o.orders[0].c === c); for (const o of w) o.orders.shift(); for (const o of team(G)) if (o.plan?.[0]?.k === 'hold' && o.plan[0].c === c) o.plan.shift(); if (w.length > 1) { G.log.syncs++; } fxp(G, 'code', 0, 0, { life: .1 }); return w.length; }
 
 // ---- effects on people ----
+const HOWEL = { fire: 'fire', boom: 'fire', heat: 'fire', steam: 'fire', shock: 'shock' };
 function hurt(G, u, dmg, src, how) {
-  if (!alive(u)) return; if (u.el === 'fire' && how === 'fire') return; if (!u.team) { if (u.id === 'fire' && how === 'fire') return; dmg *= TRAIT[u.id].hurt; } else if (src && !src.team && src.id === 'fire' && src.hp < src.max * .5) dmg *= 1.35; if (G.arena) dmg *= u.team ? .42 : .55; if (u.team === 1) { u.aware = 1; if (u.state === 'idle') u.state = 'alert'; if (src) u.last = { x: src.x, y: src.y }; }
+  if (!alive(u)) return; if (u.ward && HOWEL[how] === u.ward) dmg *= .5; if (src && src.id !== undefined && !!src.team !== !!u.team) { u.lastBy = src; u.hitT = G.time; } if (u.el === 'fire' && how === 'fire') return; if (!u.team) { if (u.id === 'fire' && how === 'fire') return; dmg *= TRAIT[u.id].hurt * (u.hk || 1) * (G.rallyT > 0 ? .6 : bossNear(G, u) ? .88 : 1); } else if (src && !src.team && src.id === 'fire' && src.hp < src.max * .5) dmg *= 1.35; if (G.arena) dmg *= u.team ? .42 : .55; if (u.team === 1) { u.aware = 1; if (u.state === 'idle') u.state = 'alert'; if (src) u.last = { x: src.x, y: src.y }; }
   if (u.frozen > 0 && how === 'shot' && dmg > 5) { dmg *= 1.7; fxp(G, 'chips', u.x, u.y, { life: .5 }); }
   u.hp -= dmg; if (dmg > 3) { u.flash = .12; if (src) { u.hitA = Math.atan2(u.y - src.y, u.x - src.x); u.hitN = (u.hitN || 0) + 1; } } if (dmg > 3) fxp(G, 'hit', u.x, u.y, { life: .25 });
   if (u.team === 0 && dmg > 3) { G.log.hits++; if (src && how === 'shot') { const off = Math.abs(angd(u.face, Math.atan2(src.y - u.y, src.x - u.x))); if (off > 1.25) { G.log.flank++; say(G, 'flank', u.id, 6); } else say(G, 'hurt', u.id, 6); } }
@@ -115,11 +116,11 @@ function hurt(G, u, dmg, src, how) {
   if (u.hp <= 0) { u.hp = 0; u.down = true; if (u.team === 0) { u.orders = []; if (G.revUsed) u.lost = true; else G.fell = u; fxp(G, 'down', u.x, u.y, { life: 1 }); } else { G.log.downs++; if (src?.team === 0) say(G, 'down', src.id, 5); } }
 }
 const stun = (u, s) => { if (alive(u)) u.stun = Math.max(u.stun, s * (u.kind === 'burner' ? .55 : u.el ? .8 : 1)); };
-const shove = (u, a, d) => { if (!alive(u)) return; if (!u.team) d *= TRAIT[u.id].push; if (u.kind === 'shield') d *= u.mag ? .12 : 1; u.px = Math.cos(a) * d; u.py = Math.sin(a) * d; if (d > 1.1) u.knock = true; const q = u.orders?.[0]; if (q?.k === 'move') q.re = true; u.path = null; };
+const shove = (u, a, d) => { if (!alive(u)) return; if (!u.team) d *= TRAIT[u.id].push * (u.alone || 1); if (u.light) d *= u.light; if (u.ward === 'air') d *= .4; if (u.vault?.ride) return; if (u.kind === 'shield') d *= u.mag ? .12 : 1; u.px = Math.cos(a) * d; u.py = Math.sin(a) * d; if (d > 1.1) u.knock = true; const q = u.orders?.[0]; if (q?.k === 'move') q.re = true; u.path = null; };
 function chill(G, u, n, by) { // two ice hits freeze a dry target, one freezes a soaked one
-  if (!alive(u) || u.thaw > 0 || u.el === 'water') return; if (at(G, u.x, u.y).water > .2) n = 2; u.chill = (u.chill || 0) + n; u.chillT = 2.5; u.burn = 0;
+  if (!alive(u) || u.thaw > 0 || u.el === 'water') return; if (at(G, u.x, u.y).water > .2) n = 2; u.chill = (u.chill || 0) + n * (u.ward === 'water' ? .5 : 1); u.chillT = u.ward === 'water' ? 4 : 2.5; u.burn = 0;
   if (u.chill >= 2) { u.chill = 0; const s = !u.team ? 1.1 : u.kind === 'burner' ? 1.2 : 2.6; u.frozen = s; u.stun = Math.max(u.stun, s); u.thaw = s + 3; fxp(G, 'crystal', u.x, u.y, { life: .9, r: .5 }); if (by?.team === 0) say(G, 'frozen', 'water', 9); } }
-function heat(G, u, n, by) { if (!alive(u) || u.kind === 'burner' || u.el === 'fire' || (!u.team && u.id === 'fire') || at(G, u.x, u.y).water > .2) return; if (u.frozen > 0) { u.frozen = u.stun = 0; fxp(G, 'steamy', u.x, u.y, { life: .5 }); } u.heat = (u.heat || 0) + n; if (u.heat >= 1) { u.heat = 0; if (!u.burn) { fxp(G, 'burst', u.x, u.y, { life: .4 }); if (by?.team === 0) say(G, 'ablaze', 'fire', 9); } u.burn = u.team ? 2.4 : 1.4; } }
+function heat(G, u, n, by) { if (!alive(u) || u.kind === 'burner' || u.el === 'fire' || (!u.team && u.id === 'fire') || at(G, u.x, u.y).water > .2) return; if (u.frozen > 0) { u.frozen = u.stun = 0; fxp(G, 'steamy', u.x, u.y, { life: .5 }); } u.heat = (u.heat || 0) + n * (u.ward === 'fire' ? .35 : 1); if (u.heat >= 1) { u.heat = 0; if (!u.burn) { fxp(G, 'burst', u.x, u.y, { life: .4 }); if (by?.team === 0) say(G, 'ablaze', 'fire', 9); } u.burn = u.team ? 2.4 : 1.4; } }
 const decal = (G, k, x, y, a = 0, z = 1) => { (G.decals ??= []).push({ k, x, y, a, z }); if (G.decals.length > 90) G.decals.shift(); };
 function noise(G, x, y, r) { for (const f of hostile(G)) if (Math.hypot(f.x - x, f.y - y) < r) { if (f.state === 'idle') { f.state = 'alert'; f.t = 0; } if (f.state !== 'fight') f.last = { x, y }; } }
 function around(G, x, y, r, fn) { for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) if (inb(G, i, j) && Math.hypot(i + .5 - x, j + .5 - y) <= r) fn(at(G, i, j)); }
@@ -169,7 +170,7 @@ function physics(G, u, dt) { // shoves, floor hazards, timers
     else { u.x = nx; u.y = ny; u.px -= u.px / l * s * slick; u.py -= u.py / l * s * slick; if (t2.fire > 0 && u.team) heat(G, u, 1.2 * dt, null); if (Math.hypot(u.px, u.py) < .02) u.px = u.py = 0; } }
   const inside = at(G, clamp(u.x, 0, G.w - .01), clamp(u.y, 0, G.h - .01)); if (solid(inside) || inside.floor === 'deep') { let b = null, bd = 9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!inb(G, inside.x + i, inside.y + j)) continue; const n = at(G, inside.x + i, inside.y + j), d = Math.hypot(n.x + .5 - u.x, n.y + .5 - u.y); if (!solid(n) && n.floor !== 'deep' && d < bd) { bd = d; b = n; } } if (b) { const k = Math.min(1, 5 * dt / bd); u.x += (b.x + .5 - u.x) * k; u.y += (b.y + .5 - u.y) * k; u.path = null; } } // never leave anyone stuck in a wall
   const t = at(G, u.x, u.y); if (t.fire > 0) { hurt(G, u, 16 * dt, null, 'fire'); u.supp = .5; }
-  if (t.live > 0) { hurt(G, u, 14 * dt, null, 'shock'); if (u.stun < .3) { stun(u, .9); if (u.team === 0) G.log.shock++; else combo(G, 'Live water'); } }
+  if (t.live > 0) { hurt(G, u, 14 * dt, null, 'shock'); if (u.stun < .3 && u.ward !== 'shock') { stun(u, .9); if (u.team === 0) G.log.shock++; else combo(G, 'Live water'); } }
   if (t.smoke > .4 && u.team === 0) { u.stam = Math.max(0, u.stam - 22 * dt); G.log.smoke += dt; }
 }
 function stepOp(G, o, dt) {
@@ -213,9 +214,9 @@ function stepOp(G, o, dt) {
     if (q.k === 'open') { t.open = true; G.dirty = G.bpDirty = true; noise(G, q.x, q.y, 1.6); fxp(G, 'door', q.x, q.y); return; }
     kickIn(G, o, t, a); }
   else if (q.k === 'cast') { if (q.from && G.links?.[q.from]) { q.x = G.links[q.from].x; q.y = G.links[q.from].y; } if (q.f != null && !(q.w > .3)) { const T = G.foes[q.f]; if (T && alive(T) && T.seen > .4 && dist(o, T) < DATA.abil[q.a].range) { q.x = T.x; q.y = T.y; } } const a = Math.atan2(q.y - o.y, q.x - o.x), D = DATA.abil[q.a]; turn(o, a, 12 * dt); if (Math.abs(angd(o.face, a)) > .15) return; q.w = (q.w || 0) + dt; o.charge = { k: Math.min(1, q.w / .6), a: q.a }; if (q.w < .6) return; o.charge = null; o.strike = .5; o.big = q.a; o.orders.shift(); if (q.l) (G.links ??= {})[q.l] = { x: q.x, y: q.y, t: G.time + .3 }; o.look = a;
-    if (o.chi <= 0) { say(G, 'empty', o.id, 3); return; }
-    if (!D.dir && !clearHard(G, o, q)) { say(G, 'nolos', o.id, 2); return; }
-    o.chi--; G.log.cast++; G.sfx?.(q.a); const r = CAST[q.a](G, o, q.x, q.y, a); if (r === false) G.log.waste.push(o.call + ': ' + D.name); }
+    if (D.thr ? !(o.bag?.[q.a] > 0) : o.chi <= 0) { say(G, 'empty', o.id, 3); return; }
+    if (!D.dir && !D.thru && !D.tile && !clearHard(G, o, q)) { say(G, 'nolos', o.id, 2); return; }
+    if (D.thr) o.bag[q.a]--; else { o.chi--; G.log.cast++; } G.sfx?.(q.a); const r = CAST[q.a](G, o, q.x, q.y, a); if (r === false && !D.thr) G.log.waste.push(o.call + ': ' + D.name); }
 }
 const turn = (u, a, m) => { const d = angd(u.face, a); u.face += clamp(d, -m, m); };
 // gunmen do not stand and trade: every third shot they find a new angle
@@ -228,7 +229,7 @@ function stepFoe(G, f, dt) {
   let tg = null, bd = 99; for (const o of team(G)) { const d = dist(f, o); if (d < bd && sees(G, f, o, f.state === 'idle' ? 2 : 3) && !(f.state !== 'fight' && o.duck && d > 2.2 && covered(G, o, f))) { bd = d; tg = o; } }
   if (tg) { f.aware = Math.min(1, f.aware + dt / (f.state === 'idle' ? .4 : .2) * (tg.peek ? .4 : 1)); f.last = { x: tg.x, y: tg.y }; turn(f, Math.atan2(tg.y - f.y, tg.x - f.x), 7 * dt); } else f.aware = Math.max(0, f.aware - dt * .25);
   f.covT = (f.covT || 0) - dt; if (f.cov) { f.cov.t -= dt; if (dist(f, f.cov) < .16 || f.cov.t <= 0) f.cov = null; else { if (!walk(G, f, f.cov.x, f.cov.y, 2.8, dt)) f.cov.t -= dt * 4; return; } }
-  if (f.kind === 'burner' && boss(G, f, dt, tg, bd)) return; if (POWER[f.kind] && elite(G, f, dt, tg, bd)) return; if (G.arena) { ringWalk(G, f, tg, dt); if (!tg) return; } if (f.unarmed && tg) { if (bd > 1.05) { walk(G, f, tg.x, tg.y, 2.5, dt); return; } if (f.cool <= 0) { f.melee = { t: .32, d: .32, f: tg }; f.cool = 1.3; } return; }
+  if (tg && f.bag && foeThrow(G, f, tg, bd, dt)) return; if (f.kind === 'burner' && boss(G, f, dt, tg, bd)) return; if (POWER[f.kind] && elite(G, f, dt, tg, bd)) return; if (G.arena) { ringWalk(G, f, tg, dt); if (!tg) return; } if (f.unarmed && tg) { if (bd > 1.05) { walk(G, f, tg.x, tg.y, 2.5, dt); return; } if (f.cool <= 0) { f.melee = { t: .32, d: .32, f: tg }; f.cool = 1.3; } return; }
   if (tg && f.kind === 'gun' && f.aware >= 1 && f.covT <= 0 && !(f.hug && covered(G, f, tg))) { f.covT = 2.2; f.cov = findCover(G, f, tg); if (f.cov) { f.path = null; f.rep = null; f.state = 'fight'; return; } }
   if (f.rep) { f.rep.t -= dt; const r = moveTo(G, f, f.rep.x, f.rep.y, 2.3, dt); if (r !== 'go' || f.rep.t <= 0) f.rep = null; return; }
   if (tg && f.aware >= 1 && bd < 1.15 && f.cool <= .3 && f.kind !== 'burner') { f.melee = { t: .3, d: .3, f: tg }; f.cool = 1.2; f.state = 'fight'; return; }
@@ -252,10 +253,10 @@ function stepShots(G, dt) {
       if (hits && opaque(t)) { s.dead = 1; if ((t.obj === 'shelf' || tall(t)) && !t.wall) chipCover(G, t, s.k === 'disc' || s.k === 'spike' ? 1.5 : s.k === 'bullet' ? .1 : .4, s.a); if ((s.k === 'disc' || s.k === 'spike') && (t.wall === 'drywall' || (t.door === 'wood' && !locked(t)))) { if ((t.hp = (t.hp ?? 2) - 1) <= 0) smash(G, t, s.a); else shake(t); } if (IMP[s.k]) fxp(G, 'imp', s.x, s.y, { life: .42, a: s.a, el: IMP[s.k], z: .8 }); if (s.k !== 'flame') fxp(G, s.k === 'disc' || s.k === 'spike' ? 'rock' : s.k === 'ice' ? 'chips' : 'spark', s.x, s.y, { life: .4, c: s.k, a: s.a + Math.PI }); if (s.k === 'ice') decal(G, 'frost', s.x, s.y, s.a); continue; }
       if (low(t) && coverHit(G, s, t)) { s.dead = 1; continue; }
       if (fieldStop(G, s)) continue;
-      for (const u of s.team ? G.ops : G.foes) { if (!alive(u) || s.miss === u) continue; const d = dist(u, s); if (d < .9 && defend(G, u, s)) { if (s.dead) break; continue; }
+      for (const u of s.team ? G.ops : G.foes) { if (!alive(u) || s.miss === u || u.vault?.ride) continue; const d = dist(u, s); if (d < .9 && defend(G, u, s)) { if (s.dead) break; continue; }
         if (d < .4) { s.dead = 1; let dm = s.dmg; if (IMP[s.k]) { fxp(G, 'imp', u.x, u.y, { life: .5, a: s.a, el: IMP[s.k], z: 1.15 }); G.hs = s.k === 'spike' || s.k === 'disc' ? .07 : .035; } if (u.kind === 'shield' && u.stun <= 0 && Math.abs(angd(u.face, s.a + Math.PI)) < 1) { dm *= .12; fxp(G, 'spark', s.x, s.y, { life: .2, c: s.k }); }
-          if (u.kind === 'burner' && s.k === 'flame') dm *= .2; const em = s.team ? 1 : elem(u, KEL[s.k]); dm *= em; if (em > 1) { stun(u, .5); G.log.weak = (G.log.weak || 0) + 1; } else if (em < 1) { G.log.resist = (G.log.resist || 0) + 1; say(G, 'resist', s.src?.id, 9); } hurt(G, u, dm, s.src, 'shot'); if (G.arena && s.k !== 'gust' && s.k !== 'disc' && s.k !== 'spike') shove(u, s.a, .55); if (s.k === 'gust') { shove(u, s.a, 1.9); stun(u, .6); u.spin = .5; fxp(G, 'whoosh', u.x, u.y, { life: .4, a: s.a }); } if (s.k === 'disc' || s.k === 'spike') { shove(u, s.a, 1.3); stun(u, .8); fxp(G, s.k === 'spike' ? 'spikes' : 'rock', u.x, u.y, { life: .8, a: s.a }); const g = at(G, u.x, u.y); if (s.k === 'disc' && !solid(g) && !g.door) g.rubble = 1; } if (s.k === 'ice') { chill(G, u, 1, s.src); fxp(G, 'chips', u.x, u.y, { life: .4, a: s.a }); decal(G, 'frost', u.x, u.y, s.a); } if (s.k === 'flame') { u.supp = 1.2; heat(G, u, s.team ? .2 : .55, s.src); }
-          if (s.k === 'bolt') { fxp(G, 'arc', s.src.x, s.src.y, { life: .3, x2: u.x, y2: u.y }); stun(u, .7); const w = at(G, u.x, u.y); if (w.water > .1) electrify(G, w); } break; } } }
+          if (u.kind === 'burner' && s.k === 'flame') dm *= .2; const em = elem(u, s.k === 'bolt' ? 'shock' : KEL[s.k]); dm *= em; if (s.team) { if (em > 1.2) { G.log.weakop = (G.log.weakop || 0) + 1; say(G, 'weakto', u.id, 14); } else if (u.ward && em < .8) G.log.warded = (G.log.warded || 0) + 1; } else if (em > 1) { stun(u, .5); G.log.weak = (G.log.weak || 0) + 1; } else if (em < 1 && u.ward) G.log.blunted = (G.log.blunted || 0) + 1; else if (em < 1) { G.log.resist = (G.log.resist || 0) + 1; say(G, 'resist', s.src?.id, 9); } hurt(G, u, dm, s.src, 'shot'); if (G.arena && s.k !== 'gust' && s.k !== 'disc' && s.k !== 'spike') shove(u, s.a, .55); if (s.k === 'gust') { shove(u, s.a, 1.9); stun(u, .6); u.spin = .5; fxp(G, 'whoosh', u.x, u.y, { life: .4, a: s.a }); } if (s.k === 'disc' || s.k === 'spike') { shove(u, s.a, u.ward === 'earth' ? .5 : 1.3); if (u.ward !== 'earth') stun(u, .8); fxp(G, s.k === 'spike' ? 'spikes' : 'rock', u.x, u.y, { life: .8, a: s.a }); const g = at(G, u.x, u.y); if (s.k === 'disc' && !solid(g) && !g.door) g.rubble = 1; } if (s.k === 'ice') { chill(G, u, 1, s.src); fxp(G, 'chips', u.x, u.y, { life: .4, a: s.a }); decal(G, 'frost', u.x, u.y, s.a); } if (s.k === 'flame') { u.supp = 1.2; heat(G, u, s.team ? .2 : .55, s.src); }
+          if (s.k === 'bolt') { fxp(G, 'arc', s.src.x, s.src.y, { life: .3, x2: u.x, y2: u.y }); if (u.ward !== 'shock') stun(u, .7); const w = at(G, u.x, u.y); if (w.water > .1) electrify(G, w); } break; } } }
     if (s.dead && (s.inf || s.pt)) landed(G, s);
     if (s.dead && s.k === 'flame') { if (s.d <= 0) fxp(G, 'imp', s.x, s.y, { life: .35, a: s.a, el: 'fire', z: .6 }); const t = at(G, clamp(s.x, 0, G.w - .01), clamp(s.y, 0, G.h - .01)); if (t.fuel > 0 && G.rnd() < .12) ignite(G, t, 4); } }
   if (G.shots.length) G.shots = G.shots.filter(s => !s.dead);
@@ -286,34 +287,41 @@ function stepTiles(G, dt) {
 }
 function step(G, dt) {
   if (G.over) { G.overT = (G.overT || 0) + dt; } G.time += dt; for (const o of G.ops) if (!o.down) stepOp(G, o, dt); for (const f of G.foes) if (alive(f)) stepFoe(G, f, dt);
-  stepShots(G, dt); stepTiles(G, dt); tactics(G, dt); pressure(G, dt); react(G, dt); arts(G, dt); traits(G, dt); locks(G, dt); watching(G, dt); for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.life);
+  stepShots(G, dt); stepTiles(G, dt); tactics(G, dt); pressure(G, dt); react(G, dt); arts(G, dt); traits(G, dt); locks(G, dt); gears(G, dt); watching(G, dt); for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.life);
   const T = team(G); for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const a = T[i], b = T[j], d = dist(a, b); if (d < .5 && !a.orders[0]?.path && !b.orders[0]?.path) { const s = (.5 - d) * .1, n = d > .01 ? Math.atan2(b.y - a.y, b.x - a.x) : 1; const mv = (u, x, y) => { const t = at(G, x + Math.sign(x - u.x) * .25, y + Math.sign(y - u.y) * .25); if (!solid(t) && t.floor !== 'deep' && !t.door) { u.x = x; u.y = y; } }; mv(a, a.x - Math.cos(n) * s, a.y - Math.sin(n) * s); mv(b, b.x + Math.cos(n) * s, b.y + Math.sin(n) * s); } }
   for (const it of G.items) { if (!it.got) for (const o of T) if (dist(o, it) < 1.05 && clearHard(G, o, it)) { it.got = true; fxp(G, 'cuff', it.x, it.y, { life: 1 }); G.radio.push({ who: o.id, s: it.k === 'hostage' ? 'Champion secured. She is breathing.' : 'Got the paperwork.', t: G.time }); }
     if (it.k === 'hostage' && it.hp > 0) { const t = at(G, it.x, it.y); if (t.fire > 0) it.hp -= 14 * dt; if (t.smoke > .7) it.hp -= 3 * dt; if (t.live > 0) it.hp -= 12 * dt; if (it.hp <= 0 && !G.over) G.over = 'hostage'; } }
   const b = team(G).find(o => o.id === 'earth'); if (b) { b.sT = (b.sT || 0) + dt; if (b.sT > .45) { b.sT = 0; for (const f of hostile(G)) if (dist(b, f) < 5.5 && !f.seen && f.path?.length && !at(G, f.x, f.y).tags.damped && !at(G, b.x, b.y).tags.damped) fxp(G, 'ping', f.x, f.y, { life: .8 }); } }
   see(G); if (!G.zones && !G.arena && !G.lastBlow && G.foes.length && !hostile(G).length) { G.lastBlow = 1; G.slow = 1.1; }
-  if (G.arena) stepArena(G, dt); else if (G.core) stepStand(G, dt); else if (G.zones) stepZones(G, dt); if (!G.over && !G.arena) { if (!T.length) G.over = 'lost'; else if (!G.zones && !hostile(G).length && G.items.every(i => i.got)) G.over = 'won'; }
+  if (G.arena) stepArena(G, dt); else if (G.core) stepStand(G, dt); else if (G.zones) stepZones(G, dt); if (!G.over && !G.arena) { if (!T.length) { if (!windUp(G, dt)) G.over = 'lost'; } else if (!G.zones && !hostile(G).length && G.items.every(i => i.got)) G.over = 'won'; }
 }
 // ---- after-action review ----
 function review(G, bet) {
   const L = G.log, F = [], win = G.over === 'won', dn = G.ops.filter(o => o.down);
-  if (dn.length) F.push(['bad', `${dn.length > 3 ? 'All four' : dn.map(o => o.call).join(' and ')} went down.`, 'Check who entered first and whether anyone covered them.']);
+  if (dn.length) F.push(['bad', `${dn.length > 3 ? 'All four' : dn.map(o => o.call).join(' and ')} went down.`, G.ops.length > 1 ? 'Check who entered first and whether anyone covered them.' : 'Alone, only ever let one of them see you at a time.']);
   if (L.flank) F.push(['bad', `${L.flank} hit${L.flank > 1 ? 's' : ''} from an angle nobody watched.`, 'Set someone to Cover them, or keep aiming at the door they are not using.']);
   if (L.mat.length) F.push(['bad', `${[...new Set(L.mat)].join('. ')}.`, 'The drawing told you the material. Read the room before you spend.']);
   if (L.waste.length) F.push(['bad', `${L.waste.length} of ${L.cast} canisters hit nothing useful (${[...new Set(L.waste)].join(', ')}).`, 'Hold the shot on a go-code until there is something behind the door.']);
-  if (L.dry) F.push(['note', `Still burned ${L.dry} canister${L.dry > 1 ? 's' : ''} fighting in dry air.`, 'Keep him in the hall. Let someone else take the dry rooms.']);
+  if (L.dry) F.push(['note', `Dov burned ${L.dry} canister${L.dry > 1 ? 's' : ''} fighting in dry air.`, 'Keep him in the hall. Let someone else take the dry rooms.']);
   if (L.shock || L.slip) F.push(['bad', `Wet floor cost you: ${L.shock} shock${L.shock === 1 ? '' : 's'}, ${L.slip} slip${L.slip === 1 ? '' : 's'}.`, 'Walk through water. Freeze it when shock guards are near.']);
-  if (L.burn > 8 || L.smoke > 3) F.push(['note', `Your own weather hurt you: ${Math.round(L.burn)} burn damage${L.smoke >= 1 ? `, ${L.smoke.toFixed(0)} seconds in smoke` : ''}.`, 'Draft can vacuum a room clear before the squad goes in.']);
+  if (L.burn > 8 || L.smoke > 3) F.push(['note', `Your own weather hurt you: ${Math.round(L.burn)} burn damage${L.smoke >= 1 ? `, ${L.smoke.toFixed(0)} seconds in smoke` : ''}.`, 'Pell can vacuum a room clear before the squad goes in.']);
   if (L.rubble > 4) F.push(['note', `${L.rubble.toFixed(0)} seconds wading through rubble and craters.`, 'Breach one hole, then route the rest of the squad elsewhere.']);
-  if (L.covered) F.push(['good', `Cover stopped ${L.covered} shot${L.covered > 1 ? 's' : ''}.`, 'Crates break and stone wears down. Move before it goes.']); else if (L.hits > 3) F.push(['note', 'Nobody used cover.', 'Stop next to a crate and they crouch on their own. Or have Bedrock raise a Bulwark.']);
+  if (L.covered) F.push(['good', `Cover stopped ${L.covered} shot${L.covered > 1 ? 's' : ''}.`, 'Crates break and stone wears down. Move before it goes.']); else if (L.hits > 3 && !G.arena) F.push(['note', 'Nobody used cover.', 'Stop next to a crate and they crouch on their own. Or have Bedrock raise a Bulwark.']);
   if (L.frame) F.push(['good', `The door frame stopped ${L.frame} shot${L.frame > 1 ? 's' : ''}.`, 'Peeking shows half the room and hides most of you.']);
   if (G.zones && !G.core) F.push([win ? 'good' : 'note', `${G.score[0] | 0} to ${G.score[1] | 0}, ${L.taken || 0} zones taken.`, 'Take ground early while the waves are small, then hold two.']);
   if (L.shielded) F.push(['good', `Shields stopped ${L.shielded} shot${L.shielded > 1 ? 's' : ''}.`, 'They cost no canisters. They only cost time to come back.']); else if (!L.fields && L.hits > 3) F.push(['note', 'Nobody put up a shield.', 'Every fighter has one and it is free. Use it before you cross open ground.']);
-  if (L.healed > 8) F.push(['good', `Still healed ${L.healed | 0} health.`, 'Keep him beside whoever took the last hit.']);
-  if (G.arena) F.push([win ? 'good' : 'note', `${G.arena.won[0]} to ${G.arena.won[1]} in rounds, ${L.ground || 0} lines taken.`, 'Three people pushing one opponent moves the line faster than three separate duels.']);
+  if (L.healed > 8) F.push(['good', `Dov healed ${L.healed | 0} health.`, 'Keep him beside whoever took the last hit.']);
+  if (G.arena) F.push([win ? 'good' : 'note', `${G.arena.won[0]} to ${G.arena.won[1]} in rounds, ${L.ground || 0} line${L.ground === 1 ? '' : 's'} taken.`, 'Three people pushing one opponent moves the line faster than three separate duels.']);
   if (L.weak) F.push(['good', `${L.weak} hit${L.weak > 1 ? 's' : ''} on a weakness.`, 'Water beats fire. Fire beats air. Air beats stone. Stone beats water.']);
+  if (L.weakop > 1) F.push(['bad', `${L.weakop} hits landed on somebody's weakness.`, 'Fire hurts air, wind hurts stone, ice hurts fire, stone hurts water. Swap who faces them, or buy the gear that blunts it.']);
+  if (L.warded) F.push(['good', `Gear took the edge off ${L.warded} hit${L.warded > 1 ? 's' : ''}.`, 'It halves that one element. It does nothing for the others.']);
+  if (L.blunted > 1) F.push(['note', `${L.blunted} hits landed on somebody wearing gear for it.`, 'They bought protection from their weakness. Use a different element, or throw something.']);
+  if (L.trapped) F.push(['good', `${L.trapped} walked into a slow fuse.`, 'Put it where they are going to be, then make a noise.']);
+  if (L.tricks?.decoy) F.push(['good', 'You sent them to look at nothing.', 'A thrown voice empties a room before you open the door.']);
+  if (L.tricks?.seal) F.push(['good', `${L.tricks.seal} way${L.tricks.seal > 1 ? 's' : ''} sealed.`, 'Half the fight is choosing which door they can use.']);
+  if (L.rolled) F.push(['note', `The squad rolled clear of ${L.rolled} grenade${L.rolled > 1 ? 's' : ''}.`, 'Gunmen throw at people who sit still. Move before the second one.']);
   if (L.resist > 2) F.push(['bad', 'You fought an element with itself.', 'A shaper barely feels their own element. Send someone else.']);
-  if (L.locks) F.push(['good', `${L.locks} lock${L.locks > 1 ? 's' : ''} opened.`, 'Still hacks keypads, Scorch burns chains, Bedrock breaks bars. Anyone can force one, but it takes 9 loud seconds.']);
+  if (L.locks) F.push(['good', `${L.locks} lock${L.locks > 1 ? 's' : ''} opened.`, 'Dov hacks keypads, Fuse burns chains, Bedrock breaks bars. Anyone can force one, but it takes 9 loud seconds.']);
   if (L.parry) F.push(['bad', 'The burner threw someone.', 'He counters anyone who comes alone from the front. Pressure him, or send two.']);
   if (L.disarms) F.push(['good', `${L.disarms} disarmed.`, 'A gunman without a gun has to come to you.']);
   if (L.drags) F.push(['good', `${L.drags} dragged out of the line of fire.`, 'One teammate goes, the rest keep shooting.']);
@@ -321,7 +329,7 @@ function review(G, bet) {
   if (L.broke > 2) F.push(['note', `The squad broke for cover ${L.broke} times.`, 'That is your route walking them into open ground. Move them crate to crate.']);
   if (L.revived) F.push(['good', `${L.revived} picked back up under fire.`, 'That was the only one you get. Anyone who falls after that stays down.']);
   if (L.blocks) F.push(['good', `${L.blocks} shot${L.blocks > 1 ? 's' : ''} blocked or dodged.`, 'Guard pace stops everything from the front while stamina lasts. It cannot attack.']);
-  if (L.syncs) F.push(['good', `${L.syncs} synchronised entr${L.syncs > 1 ? 'ies' : 'y'} on a go-code.`, 'Two angles at once splits every gun in the room.']); else F.push(['note', 'No synchronised entry.', 'Set Hold A on two operators at two doors, then call it.']);
+  if (L.syncs) F.push(['good', `${L.syncs} synchronised entr${L.syncs > 1 ? 'ies' : 'y'} on a go-code.`, 'Two angles at once splits every gun in the room.']); else if (G.ops.length > 1 && !G.arena) F.push(['note', 'No synchronised entry.', 'Set Hold A on two operators at two doors, then call it.']);
   for (const k in L.combos) F.push(['good', `${k}${L.combos[k] > 1 ? ' x' + L.combos[k] : ''}.`, { 'Steam screen': 'Water on fire. They could not see you move.', 'Shatter breach': 'Frozen, then struck. Steel stopped mattering.', 'Ice lock': 'Soaked, then frozen in place.', 'Ice slick': 'They ran. The floor did the rest.', 'Fanned flame': 'Air pushed your fire further down the room.', 'Live water': 'Their own current, in your puddle.', 'Running takedown': 'Speed is the weapon. Nobody gets to react.', 'Wall slam': 'The wall did the work. Line them up before you hit.', 'Through the furniture': 'It cost them their cover too.', Meteor: 'Rock through fire lands as a bomb.', 'Deep freeze': 'Ice through water freezes everything it touches.', 'Storm cloud': 'Current through steam hit everyone inside.' }[k] || DATA.combos.find(c => c.name === k)?.tip || '']);
   let s = win ? 90 : 30; s -= dn.length * 20 + L.flank * 3 + L.hits * 2 + L.waste.length * 5 + L.mat.length * 4; s += L.cuffs * 3 + L.syncs * 4 + Object.keys(L.combos).length * 4 + (bet === G.m.bet?.a ? 5 : 0); if (!win) s = Math.min(s, 45); s = clamp(Math.round(s), 0, 100);
   return { win, score: s, grade: s >= 95 ? 'S' : s >= 82 ? 'A' : s >= 68 ? 'B' : s >= 50 ? 'C' : 'D', F, time: G.time, cuffs: L.cuffs, downs: L.downs, cast: L.cast };

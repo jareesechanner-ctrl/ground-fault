@@ -1,6 +1,7 @@
 // ELITES. Enemies who shape an element. Each shrugs off its own and folds to one other: water beats fire, fire beats air, air beats stone, stone beats water.
 const KEL = { flame: 'fire', ice: 'water', disc: 'earth', spike: 'earth', shrap: 'earth', gust: 'air' }, WEAK = { fire: 'water', air: 'fire', earth: 'air', water: 'earth' }, FOESHOT = { ember: 'flame', gale: 'gust', mason: 'disc', rime: 'ice' };
-const elem = (u, el) => !u.el || !el ? 1 : u.el === el ? .3 : WEAK[u.el] === el ? 1.7 : 1;
+const elOf = u => u.el || (!u.team && WEAK[u.id] ? u.id : null); // your own people have a weakness too, a little gentler
+const elem = (u, el) => { const e = elOf(u), w = u.ward && u.ward === el ? .5 : 1; return !el ? 1 : (!e ? 1 : e === el ? (u.team ? .3 : .6) : WEAK[e] === el ? (u.team ? 1.7 : 1.28) : 1) * w; };
 const POWER = { ember: { name: 'fire line', cd: 8, r: 6.5 }, gale: { name: 'blast', cd: 6.5, r: 5 }, mason: { name: 'stone wall', cd: 11, r: 9 }, rime: { name: 'freeze', cd: 8, r: 7 } };
 function elite(G, f, dt, tg, bd) { const P = POWER[f.kind]; f.powT = (f.powT ?? 1.2) - dt;
   if (f.charge) { const c = f.charge; c.k += dt / .75; f.face += clamp(angd(f.face, c.dir), -9 * dt, 9 * dt); if (c.k >= 1) { f.charge = null; f.strike = .5; f.big = c.a; f.powT = P.cd; unleash(G, f, c); } return true; }
