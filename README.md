@@ -36,7 +36,10 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `close.js` | Martial artists on both sides: swordsmen, staff, sticks, chain. Also how slowly missions run |
 | `stakes.js` | Being pinned, hits from behind, sound rings, weather that comes from the campaign |
 | `bend.js` | Drag bending, stream fusions, barriers, dash, field conditions, Endless Gauntlet |
-| `clean.js`, `arms.js` | Element effects and labels in missions, weapons people carry |
+| `breath.js` | Stamina, Winded, cooldowns and the waiting rule for bends, dashes and abilities. All the numbers are in `TIRE` at the top |
+| `clean.js`, `arms.js` | Labels and attack markers in missions, weapons people carry |
+| `blast.js` | How fire and wind look, plus flat fallbacks for water and stone |
+| `solid.js` | Water, stone and ice as real 3D objects in the room |
 | `plays.js` | Lessons from strategy and communication books, in the Firm tab |
 | `pitbody.js`, `pitfx.js` | Pit fighter bodies and pit effects |
 | `traits.js`, `elite.js` | Element strengths and shields, enemy shapers |
