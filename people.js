@@ -28,6 +28,56 @@ const CUT = { // kind: shell (street jacket), suit, vest (bare arms). glow is th
 // you. a dark coat, a cap pulled low, and eyes the colour of what you shape. the portrait is the same person each time, with the eyes and light of the element
 for (const [e, g, k] of [['air', '#5fe0b8', '#1c3a36'], ['earth', '#ffc04a', '#3d2f18'], ['fire', '#ff5a3a', '#3d1a18'], ['water', '#59b7ff', '#182c4c']]) CUT['boss-' + e] = { skin: '#8a5a3c', kind: 'shell', coat: k, dark: '#12151f', in: '#0c0f18', glow: g, eye: g, hair: 'crown', hairc: '#1b1411', scarf: '#262e3c', hoops: '#dfe6f2', strap: 1, scar: 1, brow: 'sharp', mouth: 'flat', bg: '#10141f', jaw: 'square', boss: 1, wear: 'Dark coat, heavy cowl, a harness with gold buckles, small silver hoops. Four names stitched inside the collar.', habit: 'Counts people out of a room.' };
 const FIRST = { air: 'jules', earth: 'marva', fire: 'errol', water: 'kofi', plain: 'res' };
+const CLAN = {
+  wair:    { name: 'Western Air Temple Nomad', tag: 'Air Nomad', col: '#5fe0b8', tip: 'Lighter footwork and vaults. Long-range Nomads loose piercing air arrows.' },
+  stide:   { name: 'Southern Water Tribe', tag: 'South Tribe', col: '#59b7ff', tip: 'Extended water mender aura, +65% revive speed, and stamina-restoring surges.' },
+  basing:  { name: 'Ba Sing Se Bulwark', tag: 'Wall Guard', col: '#e0b04a', tip: 'Heavy wall-guard armor, strong stone shields, and shattering close discs.' },
+  quarry:  { name: 'Omashu Quarry', tag: 'Omashu', col: '#d49a38', tip: 'Long-range sling throwers carrying extra stone discs with brisk windup.' },
+  sunfire: { name: 'Sunfire Vanguard', tag: 'Sunfire', col: '#ff6a3d', tip: 'Aggressive short-range breachers built for tight corners and fast strikes.' },
+  caldera: { name: 'Caldera Battery', tag: 'Caldera', col: '#ff964a', tip: 'Long-range flame lancers with tight spread down long sightlines.' },
+  guard:   { name: 'Low Tide Guard', tag: 'City Guard', col: '#c7d2e2', tip: 'Steady non-bender specialists: armored breachers, marksmen, or sappers.' },
+};
+const SCLASS = {
+  wind_archer:   { clan: 'wair', name: 'Wind Archer', band: 'Long Range', tip: 'Fires piercing long-range air arrows (11.4t) that stagger foes. Lighter frame (-10% HP), nimble (+7% move).', hpm: .90, spd: 1.07, set: { proj: 'arrow', pierce: 1, range: 11.4, speed: 23, dmg: 21, cd: .76, wind: .20, cost: 7, spread: .018 } },
+  zephyr_scout:  { clan: 'wair', name: 'Zephyr Scout', band: 'Short Range', tip: 'Rapid Nomad flanker (+12% move). Close gusts hit +16% harder with crisp cadence.', hpm: .95, spd: 1.12, mul: { range: .84, dmg: 1.16, cd: .82, wind: .86, speed: 1.12 }, costSet: 6 },
+  tide_mender:   { clan: 'stide', name: 'Tide Mender', band: 'Mid-Long Support', tip: 'Southern Tribe healer: +65% revive speed, 3.6t aura refills ally stamina (+5.8/s) & HP (to 85%), Flood restores +18 stam.', hpm: 1.0, spd: 1.0, mul: { range: 1.05, dmg: .94, cd: 1.0 }, mender: 1 },
+  tide_duelist:  { clan: 'stide', name: 'Tide Duelist', band: 'Short Range', tip: 'Tribe ring duelist: tighter ice lashes hit +18% harder with faster cadence and +65% revive speed.', hpm: 1.02, spd: 1.04, mul: { range: .78, dmg: 1.18, cd: .84, wind: .88 }, costSet: 6, mender: .5 },
+  stone_bulwark: { clan: 'basing', name: 'Stone Bulwark', band: 'Close Frontline', tip: 'Heavy wall guard (+18% HP, +1 disc). Shorter 7.2t reach with crushing frontline discs.', hpm: 1.18, spd: .96, mul: { range: .80, dmg: 1.14, cd: 1.06 }, discsAdd: 1 },
+  quarry_shaper: { clan: 'quarry', name: 'Quarry Shaper', band: 'Long Range', tip: 'Omashu long-range thrower (11.0t, +2 discs, -15% windup). Lighter guard (-6% HP).', hpm: .94, spd: 1.02, mul: { range: 1.22, dmg: .95, cd: .92, wind: .85, speed: 1.2 }, discsAdd: 2 },
+  ember_striker: { clan: 'sunfire', name: 'Ember Striker', band: 'Short Range', tip: 'Close Sunfire breacher (+6% move). Tight 5.8t flame bursts hit +18% harder.', hpm: 1.02, spd: 1.06, mul: { range: .85, dmg: 1.18, cd: .85, wind: .86 } },
+  cinder_caster: { clan: 'caldera', name: 'Cinder Caster', band: 'Long Range', tip: 'Caldera precision flame lancer (9.5t) with narrow spread and fast bolt speed.', hpm: .92, spd: .98, mul: { range: 1.40, dmg: .96, cd: 1.08, speed: 1.24, spread: .45 } },
+  sentinel:      { clan: 'guard', name: 'Breach Sentinel', band: 'Short-Mid Guard', tip: 'Armored City Guard (+10% HP). Steady close-to-mid carbine response.', hpm: 1.10, spd: .98, mul: { range: .92, dmg: 1.06, cd: .94 } },
+  marksman:      { clan: 'guard', name: 'Ferry Marksman', band: 'Long Range', tip: 'Long-range sharpshooter (+34% range, -45% spread, +14% hit). Lighter frame (-8% HP).', hpm: .92, spd: 1.0, mul: { range: 1.34, dmg: 1.14, cd: 1.12, spread: .55, speed: 1.22 } },
+  sapper:        { clan: 'guard', name: 'Ordnance Sapper', band: 'Mid / Utility', tip: 'Agile munitions tech (+6% move, +1 extra gear slot).', hpm: .96, spd: 1.06, mul: { range: .96, dmg: .98, cd: .95 }, bagAdd: 1 },
+};
+const RECRUIT_CLASS = {
+  jules: 'wind_archer', tamsin: 'zephyr_scout', 'boss-air': 'wind_archer', res_air: 'zephyr_scout',
+  kofi: 'tide_mender', basil: 'tide_mender', nia: 'tide_duelist', 'boss-water': 'tide_mender', res_water: 'tide_mender',
+  marva: 'stone_bulwark', josiah: 'stone_bulwark', hettie: 'quarry_shaper', 'boss-earth': 'stone_bulwark', res_earth: 'stone_bulwark',
+  errol: 'ember_striker', paz: 'ember_striker', renata: 'cinder_caster', ines: 'cinder_caster', 'boss-fire': 'ember_striker', res_fire: 'ember_striker',
+  hinge: 'sentinel', res: 'sentinel', res_plain: 'sentinel', tally: 'marksman', moth: 'sapper',
+};
+function unitClassOf(o, who) {
+  const w = who || o?.who || o?.pid || FIRST[o?.id || 'plain'] || ('res_' + (o?.id || 'plain'));
+  const el = o?.id || o?.el || 'plain';
+  return RECRUIT_CLASS[w] || { air: 'zephyr_scout', water: 'tide_mender', earth: 'stone_bulwark', fire: 'ember_striker', plain: 'sentinel' }[el];
+}
+function applyUnitClass(o, who) {
+  const k = unitClassOf(o, who), sc = SCLASS[k], cl = CLAN[sc.clan];
+  o._classed = 1; o.cls = k; o.clan = sc.clan; o.clanName = cl.name; o.clanTag = cl.tag; o.clsName = sc.name; o.rangeBand = sc.band; o.classTip = sc.tip; o.mender = sc.mender || 0;
+  o.hp = Math.round((o.hp || 90) * sc.hpm); o.max = o.hp; o.quick = (o.quick || 1) * sc.spd;
+  o.atk = { ...(o.atk || {}) }; o.atk.spread = o.atk.spread ?? .03;
+  if (sc.set) Object.assign(o.atk, sc.set);
+  if (sc.mul) for (const [f, m] of Object.entries(sc.mul)) if (o.atk[f] != null) o.atk[f] *= m;
+  if (sc.costSet != null) o.atk.cost = sc.costSet;
+  if (sc.discsAdd) o.discs = (o.discs || 0) + sc.discsAdd;
+  o.bagn = (o.bagn ?? (o.id === 'plain' ? 4 : 2)) + (sc.bagAdd || 0);
+  return o;
+}
+function classSummary(who, el) {
+  const k = unitClassOf({ el, who }, who), sc = SCLASS[k], cl = CLAN[sc.clan];
+  return { cls: k, clan: sc.clan, clanName: cl.name, clanTag: cl.tag, clsName: sc.name, band: sc.band, tip: sc.tip, col: cl.col };
+}
 const JAW = { slim: 'M42 44C42 25 78 25 78 44C78 59 70 75 60 75C50 75 42 59 42 44Z', square: 'M40 44C40 24 80 24 80 44L79 60C77 68 69 75 60 75C51 75 43 68 41 60Z', long: 'M42 42C42 24 78 24 78 42L77 60C75 70 67 78 60 78C53 78 45 70 43 60Z', round: 'M40 46C40 25 80 25 80 46C80 64 71 74 60 74C49 74 40 64 40 46Z' };
 // the painted portraits live in faces/. ID.webp has its background, ID-cut.webp is cut out for scenes and the poster
 // where each head sits in its picture: centre x, centre y, size of the square, on a 210 x 260 card

@@ -8,10 +8,10 @@ function roomy(m) { if (m.arena || m.zones || m.core || m.pit || m.tight || m ==
   // what goes in the new square: more floor in a room, more wall along a wall
   const fill = (a, b, z) => { if (FL.includes(a)) return a; if (WL.includes(a)) return WL.includes(b) || DR.includes(b) ? a : FL.includes(b) ? b : FL.includes(z) ? z : '.'; if (DR.includes(a)) return WL.includes(b) ? b : WL.includes(z) ? z : FL.includes(b) ? b : '.'; if ('ks'.includes(a) && b === a) return a; if (a === '@') return FL.includes(b) ? b : ':'; return FL.includes(b) ? b : FL.includes(z) ? z : '.'; };
   const flip = R => [...R[0]].map((_, x) => R.map(r => r[x]).join('')), A = grow(m.map, Math.round(m.map[0].length * ROOMY.x)), B = grow(flip(A.out), Math.round(m.map.length * ROOMY.y)), X = A.map, Y = B.map, end = (f, v) => f(v + 1) - 1, box = ([a, b, c, d]) => [X(a), Y(b), end(X, c), end(Y, d)];
-  const q = { ...m, map: flip(B.out), tags: m.tags.map(([k, ...r]) => [k, ...box(r)]), unknown: m.unknown.map(box), rx: X, ry: Y }; if (m.cars) q.cars = m.cars.map(([x, y, ...r]) => [X(x), Y(y), ...r]); ROOMS.set(m, q); return q; }
+  const q = { ...m, map: flip(B.out), tags: m.tags.map(([k, ...r]) => [k, ...box(r)]), unknown: m.unknown.map(box), rx: X, ry: Y }; if (m.cars) q.cars = m.cars.map(([x, y, ...r]) => [X(x), Y(y), ...r]); if (m.ex) q.ex = [X(m.ex[0]), Y(m.ex[1]), m.ex[2] ?? 2]; ROOMS.set(m, q); return q; }
 
 // ---- people with no element. A gun, a riot shield, a bag of things to throw. Nothing is strong against them and they are strong against nothing ----
-DATA.plain = { id: 'plain', name: 'City guard', call: 'Guard', role: 'Gunner', col: '#dfe4f2', skin: '#a97c5c', kind: 'gun', hp: 105, ch: 0, abil: [], atk: { type: 'bullet', dmg: 21, cd: .52, wind: .18, range: 9.6, speed: 18, cost: 6, spread: .07 } };
+DATA.plain = { id: 'plain', name: 'City guard', call: 'Guard', role: 'Gunner', col: '#dfe4f2', skin: '#a97c5c', kind: 'gun', hp: 105, ch: 0, abil: [], atk: { type: 'bullet', dmg: 22, cd: .48, wind: .15, range: 9.6, speed: 19, cost: 5, spread: .06 } };
 DATA.ward.plain = [.22, 12];
 TRAIT.plain = { spd: 1, hurt: .95, push: 1, tag: 'No element. Gun, bag, quick hands', tip: 'No element beats a person with no element, and theirs beats nobody. Carries four things to throw instead of two, and forces a lock in four seconds.' };
 FIELD.plain = { name: 'Riot shield', r: 1.25, hp: 150, t: 6, tip: 'Covers the way they are facing. Allies behind are safe.' };

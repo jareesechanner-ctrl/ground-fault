@@ -32,11 +32,18 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `ui.js` | Home, briefing, mission controls, debrief |
 | `sim.js` | Core simulation: sight, movement orders, damage, enemy behaviour |
 | `tactics.js`, `motion.js`, `arts.js`, `watch.js`, `locks.js` | Combos, movement, close combat, cover and peeking, locked doors |
+| `gunmen.js` | Ordinary gunmen: elemental tools, rolling clear, pinning and flanking, how smart they are |
+| `close.js` | Martial artists on both sides: swordsmen, staff, sticks, chain. Also how slowly missions run |
+| `stakes.js` | Being pinned, hits from behind, sound rings, weather that comes from the campaign |
+| `bend.js` | Drag bending, stream fusions, barriers, dash, field conditions, Endless Gauntlet |
+| `clean.js`, `arms.js` | Element effects and labels in missions, weapons people carry |
+| `plays.js` | Lessons from strategy and communication books, in the Firm tab |
+| `pitbody.js`, `pitfx.js` | Pit fighter bodies and pit effects |
 | `traits.js`, `elite.js` | Element strengths and shields, enemy shapers |
 | `zones.js`, `arena.js` | Zone control, Ring League, generator defence |
 | `view3.js`, `kit.js`, `fighter.js`, `render.js`, `body.js` | 3D view, materials, characters, effects |
 
-Scripts load in the order listed in `index.html`, and that order matters.
+Scripts load in the order listed in `index.html`, and that order matters. Later files wrap functions from earlier ones, so do not reorder or merge them.
 
 ## Built with
 

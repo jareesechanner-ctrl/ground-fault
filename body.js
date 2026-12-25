@@ -20,6 +20,10 @@ const BUILD = {
   mason: { h: 1, sh: .21, wa: .155, ar: .086, lg: .1, hd: .134, top: '#4a3218', sleeve: 1, fore: '#2c1d0e', pants: '#2c2013', boot: '#150e08', vest: '#2f1f0f', trim: '#ff2f7e', hair: '#1a120a', pads: 1 },
   rime:  { h: 1.06, sh: .165, wa: .11, ar: .062, lg: .076, hd: .13, top: '#15305e', sleeve: 1, fore: '#0d1f40', pants: '#0f1d38', boot: '#080f1f', vest: '#0c1b38', trim: '#ff2f7e', hair: '#0c1b38', coat: '#12305f' },
   plain:  { h: 1.02, sh: .16, wa: .108, ar: .06, lg: .076, hd: .13, top: '#4a586c', sleeve: 1, fore: '#2a3442', pants: '#262d3a', boot: '#10141c', vest: '#2a3442', trim: '#dfe4f2', hair: '#1a141c' },
+  staff:  { h: 1.05, sh: .15, wa: .1, ar: .056, lg: .072, hd: .13, top: '#7d2f35', sleeve: 1, fore: 0, pants: '#2a2028', boot: '#120d12', vest: 0, trim: '#f0b45a', hair: '#17100f' },
+  sticks: { h: .98, sh: .155, wa: .1, ar: .062, lg: .076, hd: .13, top: '#c9a24a', sleeve: 0, fore: 0, pants: '#3a2f24', boot: '#14100c', vest: 0, trim: '#ffd76a', hair: '#120d0c' },
+  blade:  { h: 1.07, sh: .14, wa: .088, ar: .05, lg: .068, hd: .128, top: '#e4e2ea', sleeve: 1, fore: 0, pants: '#23222e', boot: '#101018', vest: 0, trim: '#ff5a78', hair: '#e4e2ea' },
+  chain:  { h: 1.03, sh: .2, wa: .135, ar: .082, lg: .09, hd: .132, top: 0, sleeve: 0, fore: 0, pants: '#33404a', boot: '#12161a', vest: 0, trim: '#7fe0d0', hair: 0 },
   host:   { h: 1, sh: .14, wa: .092, ar: .054, lg: .07, hd: .128, top: '#f4eedd', sleeve: 1, fore: '#46b98f', pants: '#2d6e57', boot: '#f4eedd', vest: 0, trim: '#46b98f', hair: '#1a0f0c', puff: 1 },
 };
 // built to be read at thumbnail size: big head, hands and boots, thick limbs
@@ -116,6 +120,14 @@ Object.assign(View.prototype, {
     // arms
     S.hands = []; S.tip = []; for (const s of [-1, 1]) { const k = s < 0 ? 'L' : 'R', a = W(0, s * B.sh, sz), h = W(x[k + 0], x[k + 1], x[k + 2] + hip - .53, .001), [el, e] = ik(a, h, .232 * K, dir(-.3, s * .85, -.55)); S.hands.push([P2(e)[0] - u.x, P2(e)[1] - u.y]); open((el[1] + e[1]) / 2 + front * .05 + (e[1] - u.y) * .3); const up = B.sleeve ? body : skin, fo = B.fore || skin; cap(el, e, B.ar * .92, B.ar * .7, fo); cap(a, el, B.ar * 1.08, B.ar * .86, up); if (B.pads) cap(a, a, B.ar * 1.32, B.ar * 1.32, B.vest); if (B.gaunt) { const m = el.map((q, j) => q + (e[j] - q) * .45); cap(m, e, B.ar * 1.05, B.ar * .9, B.gaunt); } const fx = e.map((q, j) => q + (e[j] - el[j]) * .16); cap(e, fx, B.ar * .92, B.ar * .82, B.gaunt || st === 'shock' ? dark(B.fore || skin) : skin); }
     if (u.kind === 'gun' && !u.cuffed && !u.down) { const y = x.R1 * .4; const a = W(x.R0 - .17, x.R1, x.R2 + hip - .54, .001), m = W(x.R0 + .1, x.R1 * .7, x.R2 + hip - .51, .001), b = W(x.R0 + .46, y, x.R2 + hip - .49, .001), mg = W(x.R0 + .12, x.R1 * .7, x.R2 + hip - .64, .001); open(Math.max(m[1], u.y - .1) + front * .1 + .02); cap(m, mg, .024, .02, '#23262e'); cap(a, m, .036, .034, '#3b404b'); cap(m, b, .03, .017, '#5a626f'); S.muz = P2(b); }
+    if (u.team === 0 && !u.cuffed && !u.down && u.cls) {
+      if (u.cls === 'wind_archer') { open(u.y + (front > 0 ? -.15 : .2)); cap(W(-.08, -.06, hip + .2, .2), W(-.12, .1, hip + .52, .2), .038, .038, '#5c3c1e'); cap(W(-.12, .1, hip + .52, .2), W(-.14, .14, hip + .6, .2), .028, .018, '#a9f5d6'); open(u.y + .2); cap(W(x.L0 + .02, x.L1 - .14, x.L2 + hip - .3, .001), W(x.L0 + .02, x.L1 - .14, x.L2 + hip - .74, .001), .016, .016, '#9c6632'); }
+      else if (u.cls === 'tide_mender') { for (const s of [-1, 1]) { open(u.y + .06); cap(W(0, s * B.wa * 1.15, hip + .04, 0), W(0, s * B.wa * 1.15, hip - .08, 0), .045, .048, '#38a6ff'); } }
+      else if (u.cls === 'stone_bulwark') { for (const s of [-1, 1]) { open(u.y + .04); cap(W(0, s * B.sh * 1.05, sz + .02), W(0, s * B.sh * 1.18, sz - .04), .085, .065, '#9c621b'); } }
+      else if (u.cls === 'quarry_shaper') { open(u.y + .06); cap(W(0, B.wa * 1.2, hip + .02, 0), W(0, B.wa * 1.22, hip - .06, 0), .058, .052, '#ffe49a'); }
+      else if (u.cls === 'marksman') { open(u.y + front * .1 + .05); cap(W(x.R0, x.R1, x.R2 + hip - .5, .001), W(x.R0 + .42, x.R1 * .8, x.R2 + hip - .46, .001), .024, .016, '#394252'); }
+      else if (u.cls === 'sapper') { open(u.y + (front > 0 ? -.15 : .2)); cap(W(-.12, 0, hip + .18, .2), W(-.12, 0, hip + .38, .2), .075, .075, '#4c3846'); }
+    }
     if (u.kind === 'shield' && !u.cuffed && !u.down) { open(u.y + s0 * .5); const f = .42, z0 = hip - .4, z1 = hip + .56, p = [[f, -.28, z0], [f + .03, -.04, z0 - .03], [f, .2, z0], [f, .2, z1], [f + .03, -.04, z1 + .04], [f, -.28, z1]].map(q => W(q[0], q[1], q[2], 0)); poly(p, '#a9cfe2', { r: .025, al: .78 }); part.s.push({ ln: [P2(W(f + .02, -.25, hip + .1, 0)), P2(W(f + .02, .18, hip + .1, 0))], c: '#ff3d81', w: .06 * K }, { ln: [P2(p[5]), P2(p[0])], c: '#fff', w: .025 * K }); }
     T.sort((a, b) => a.d - b.d);
     // ---- draw: soft shadow, one ink silhouette, then two-tone paint ----

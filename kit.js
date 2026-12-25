@@ -7,14 +7,23 @@ const BRUSH = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fill
 const px1 = () => { const c = document.createElement('canvas'); c.width = c.height = 2; const t = new THREE.CanvasTexture(c); t.flipY = false; return t; }, UNI = { fow: { value: px1() }, lamp: { value: px1() }, dim: { value: new THREE.Vector2(16, 19) }, brush: { value: BRUSH } };
 function paintMat(o = {}, amt = .5, scale = .23, fow = 1) { const m = new THREE.MeshToonMaterial({ gradientMap: RAMP, ...o }); m.onBeforeCompile = s => { Object.assign(s.uniforms, UNI); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvec4 wp4 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp4 = instanceMatrix * wp4;\n#endif\nvWP = (modelMatrix * wp4).xyz; vWN = mat3(modelMatrix) * objectNormal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform sampler2D brush, fow, lamp; uniform vec2 dim;').replace('#include <color_fragment>', `#include <color_fragment>\nfloat br = texture2D(brush, vec2(vWP.x + vWP.y * .8, vWP.z - vWP.y * .6) * ${scale.toFixed(3)}).r; diffuseColor.rgb *= 1.0 + (br - .5) * ${amt.toFixed(2)};`)
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\nvec2 uvw = (vWP.xz${fow ? ' - normalize(vWN + 1e-4).xz * -.12' : ''}) / dim; vec2 oc = step(vec2(0.), uvw) * step(uvw, vec2(1.)); float inside = oc.x * oc.y; vec3 lm = mix(vec3(.40,.44,.66), texture2D(lamp, uvw).rgb, inside); gl_FragColor.rgb *= lm * vec3(1.2,1.12,1.06);
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\nvec2 uvw = (vWP.xz${fow ? ' - normalize(vWN + 1e-4).xz * -.12' : ''}) / dim; vec2 oc = step(vec2(0.), uvw) * step(uvw, vec2(1.)); float inside = oc.x * oc.y; vec3 lm = mix(vec3(.40,.44,.66), texture2D(lamp, uvw).rgb, inside); ${scale === .9 && !fow ? 'lm = min(lm, vec3(.86, .88, .95));' : ''} gl_FragColor.rgb *= lm * vec3(1.2,1.12,1.06);
       ${fow ? `vec4 fv = mix(vec4(.8,1.,1.,1.), texture2D(fow, uvw), inside); vec3 lit = gl_FragColor.rgb; float hi = step(.86, vWP.y); vec2 gr = abs(fract(vWP.xz + .5) - .5); float ln = 1. - smoothstep(.0, .03, min(gr.x, gr.y));
       vec3 bp = lit * vec3(.20,.40,.58) + vec3(.012,.036,.075) + ln * vec3(.015,.03,.045) * (1. - hi) + hi * vec3(.10,.14,.17); float ha = step(.86, fract((vWP.x + vWP.z) * 1.2)); bp = mix(vec3(.05,.13,.27) + ha * .07, bp, step(.5, fv.b));
       vec3 dimc = lit * vec3(.32,.52,.72) + vec3(.012,.03,.07) + hi * vec3(.08,.11,.13); lit = lit * vec3(1.24,1.14,1.08); lit = min(lit, vec3(.93)) ; gl_FragColor.rgb = mix(bp, mix(dimc, lit, smoothstep(.15,.75,fv.r)), smoothstep(.35,.65,fv.g));` : ''}`); }; return m; }
 const INKM = new THREE.LineBasicMaterial({ color: '#150d22', transparent: true, opacity: .75 });
 
 // ---- props the squad can break ----
-function propGeo(kind) { const k = new Kit(); if (kind === 'car') return k;
+function propGeo(kind) { const k = new Kit(); if (kind === 'car') {
+    const body = '#4c628a', trim = '#28324a', glass = '#1e2c48';
+    k.box(1.06, .34, 1.0, body, 0, .18, 0).box(1.08, .08, 1.02, trim, 0, .14, 0)
+      .box(.86, .28, .66, body, 0, .5, -.05).box(.78, .22, .68, glass, 0, .52, -.05).box(.88, .22, .5, glass, 0, .52, -.05)
+      .box(.88, .05, .58, '#667ca6', 0, .77, -.05).box(.92, .06, .16, '#849bc2', 0, .5, .42)
+      .box(.18, .09, .04, '#fff2b8', -.34, .34, -.51, 0, 0, 0, { glow: 1, edge: 0 }).box(.18, .09, .04, '#fff2b8', .34, .34, -.51, 0, 0, 0, { glow: 1, edge: 0 })
+      .box(.2, .08, .04, '#ff3b52', -.34, .34, .51, 0, 0, 0, { glow: 1, edge: 0 }).box(.2, .08, .04, '#ff3b52', .34, .34, .51, 0, 0, 0, { glow: 1, edge: 0 });
+    for (const s of [-1, 1]) for (const q of [-.34, .34]) k.cyl(.15, .15, .13, '#171524', s * .48, .08, q, 10, 0, 0, Math.PI / 2);
+    return k;
+  }
   // story landmarks and cover, from the 3038 location kit
   if (kind === 'transformer') { k.box(1.35, .14, 1.05, '#2b3342', 0, 0, 0).box(1.22, .92, .88, '#5a6b88', 0, .14, 0); for (const x of [-.38, 0, .38]) k.cyl(.12, .14, .42, '#8d9fb8', x, 1.06, -.15, 10).cyl(.15, .15, .06, '#38f2d1', x, 1.24, -.15, 10, 0, 0, 0, { glow: 1 }); return k.box(1.26, .16, .06, '#efb02e', 0, .58, .44, 0, 0, 0, { edge: 0 }).box(.44, .34, .06, '#151c28', -.26, .34, .44).box(.16, .14, .02, '#ff5a79', -.26, .4, .48, 0, 0, 0, { glow: 1 }); }
   if (kind === 'ringpost') { k.box(.34, .08, .34, '#242b38', 0, 0, 0).cyl(.08, .09, 1.38, '#9aa8bd', 0, .08, 0, 10).box(.24, .82, .24, '#e63946', 0, .38, 0); for (const y of [.48, .82, 1.16]) k.box(10.6, .05, .05, '#ff5a79', 5.3, y, 0, 0, 0, 0, { glow: 1, edge: 0 }); return k; }

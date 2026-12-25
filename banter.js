@@ -40,9 +40,47 @@ const CHAT = [
   { p: ['errol', 'renata'], l: [[1, 'You fight like you are being filmed.'], [0, 'Am I? Where?']] },
   { p: ['errol', 'paz'], l: [[1, 'You talk too much.'], [0, 'You hit too much. We should tour.']] },
   { p: ['paz', 'marva'], l: [[0, 'Who trained you?'], [1, 'Stairs. Carrying things up them.']] },
+  { p: ['hinge', 'marva'], l: [[0, 'You kick a door like it owes you money.'], [1, 'It was in my way.'], [0, 'Ask it nicely next time.'], [1, 'No.']] },
+  { p: ['hinge', 'kofi'], l: [[1, 'Nineteen years. You ever lose one?'], [0, 'Once. Second week.'], [1, 'What happened?'], [0, 'Bought the landlord a frame.']] },
+  { p: ['tally', 'errol'], l: [[0, 'Three doors, two windows, one fire escape.'], [1, 'And how many of them?'], [0, 'More than zero. Keep your head down.']] },
+  { p: ['tally', 'jules'], l: [[1, 'Do you actually count the bullets?'], [0, 'I count the ones left.'], [1, 'Is that different?'], [0, 'Yes. When you run out.']] },
+  { p: ['moth', 'basil'], l: [[1, 'What is in that bag?'], [0, 'Things that argue loudly.'], [1, 'Is that safe to carry?'], [0, 'I still have eight fingers.']] },
+  { p: ['moth', 'hinge'], l: [[1, 'You are not taking that into a hallway.'], [0, 'It is fine. I taped the pin.'], [1, 'Give me the tape.']] },
 ];
 // said by whoever is closest when a teammate falls
 const FALL = { boss: 'Stay with me. That is an order, and I do not give many.', jules: 'They are not getting up. Commander? They are not getting up.', marva: 'On my count, you stay with me. One.', renata: 'No. No! Which one of you did that?', kofi: 'Not again. Pressure on it. Not again.', tamsin: 'Man down, I am on it, I am on it.', hettie: 'You are not ready, love. I would know.', josiah: 'I will stand here. Nothing gets past.', errol: 'No. No, get up. This is not funny. Get UP.', paz: 'Get up. That is not how you go out.', basil: 'Oh, mate.', nia: 'Not in a room like this. Get them up.', ines: 'Child. Child, eyes on me.', res: 'Commander! Commander!' };
+const RIVAL_CAST = {
+  ember: [{ call: 'Cinder', tag: 'Ashen Ring' }, { call: 'Pyra', tag: 'Kiln Crew' }, { call: 'Scorch', tag: 'Brazier Guild' }],
+  rime: [{ call: 'Rime', tag: 'Tide Lock' }, { call: 'Sleet', tag: 'Canal Pact' }, { call: 'Brine', tag: 'Dock Frost' }],
+  mason: [{ call: 'Crag', tag: 'Quarry Ward' }, { call: 'Shale', tag: 'Granite Cut' }, { call: 'Grit', tag: 'Slag Front' }],
+  gale: [{ call: 'Kestrel', tag: 'West Draft' }, { call: 'Sirocco', tag: 'Upper Vane' }, { call: 'Squall', tag: 'Ridge Wing' }],
+};
+const RIVAL_BARKS = {
+  fire_pull: ['Appreciate the free brazier, amateurs!', 'Why bring matches when the room burns itself?', 'Nice fire. Ours now.', 'Consider that heat borrowed permanently.'],
+  water_whip: ['Come closer, let us talk about stance.', 'Water moves faster than your boots!', 'Careful, the floor has opinions tonight.', 'Hooked! Hope you brought dry socks.'],
+  ice_wall: ['Doors are closed. Freeze while I think.', 'Need a wall? I brought winter.', 'Try shooting through frozen lake water!', 'Instant skylight, zero ventilation.'],
+  earth_rip: ['Lovely crate. Mind if I throw it at your face?', 'Cover is just ammunition waiting to happen.', 'That floor owes me rent anyway.', 'Furniture delivery, express!'],
+  rock_wall: ['Nice lane. Be a shame if it became a bunker.', 'Renting concrete by the second!', 'Stand behind that while I reload.', 'Stone says sit down and wait.'],
+  wind_deflect: ['Return to sender!', 'Cute shot. Wrong zip code.', 'Thanks, I will borrow that momentum.', 'Air mail: fragile, very fast.'],
+  counter: ['Bringing your weak side to a duel? Bold.', 'Element math is not on your side!', 'Somebody skipped the elemental chart.', 'Oh, you really do not like that element, huh?'],
+  ffa_third: ['Do not mind me, just collecting loose change!', 'Two birds, one cheap shot!', 'Keep fighting each other, I brought popcorn.', 'Third party? I prefer tactical opportunist.'],
+  hurt: ['Ow! Watch the jacket!', 'Okay, rude. Noted.', 'That one had sting, credit where due.', 'Lucky bounce. Do not get comfortable.'],
+  taunt: ['Still standing? Somebody fix my aim.', 'You move like wet drywall.', 'Keep hiding, I have all shift.', 'I have seen training dummies flank faster.'],
+  retreat: ['Tactical repositioning! Not running!', 'My turn to use cover, thanks.', 'Checking the exits. Strictly professional.'],
+};
+function rivalBark(G, f, cat, cd = 5.5) {
+  if (!G || !f || !alive(f)) return;
+  const linePool = RIVAL_BARKS[cat] || RIVAL_BARKS.taunt;
+  if (!linePool?.length) return;
+  if (f.lastBark && G.time - f.lastBark < cd) return;
+  f.lastBark = G.time;
+  const s = linePool[(G.rnd() * linePool.length) | 0];
+  f.bark = { s, t: G.time, col: f.col || '#ff5a79' };
+  if ((G.sayT?.rival ?? -99) <= G.time - 6.5 && (f.seen > .35 || G.pitCmd)) {
+    G.sayT.rival = G.time;
+    G.radio.push({ who: 'rival_' + f.id, call: f.call || f.name, bg: f.col || '#c9332a', rival: f, s, t: G.time });
+  }
+}
 const TABLE = [
   { id: 'solo1', if: C => C.crew().length < 1, l: [['*', 'Low Tide, the kitchen, half past three. The table seats eight. It is you and the stew.'], ['maren', 'Do not look at the chairs. Eat.'], ['*', 'You eat. She does the accounts across from you and does not say what they say.']] },
   { id: 'solo2', if: C => C.crew().length < 1, l: [['maren', 'What did they pay you?'], ['*', 'You tell her.'], ['maren', 'And your bus, and your bandages, and the rent on that room? Right. So you worked for free and got punched. Raise your price or lower your punches.']] },
@@ -69,8 +107,12 @@ const TABLE = [
   { id: 'pell', p: ['jules', 'marva'], l: [[0, 'Bedrock, were you and your sister alike?'], [1, 'She was funny.'], [0, 'You are funny.'], [1, 'I am accurate.']] },
   { id: 'dance', p: ['errol', 'kofi'], l: [['*', 'There is a radio in the kitchen, and it is playing something old.'], [0, 'Up.'], [1, 'No.'], [0, 'Up, Dov.'], ['*', 'It turns out he is very, very good. He makes everyone swear not to tell anyone.']] },
   { id: 'toast', p: ['marva', 'errol'], l: [[1, 'Speech! Bedrock! Speech!'], [0, 'Everybody came back.'], ['*', 'Glasses. That is the whole speech.']], if: C => !C.dead.length && !C.roster.some(p => p.hurt) },
+  { id: 'hinge_door', p: ['hinge', 'jules'], l: [[1, 'You did not even pull the chair out. You checked the hinges.'], [0, 'Habit.'], [1, 'Is the door going to fall off?'], [0, 'Not while I am sitting here.']] },
+  { id: 'tally_bill', p: ['tally'], l: [[0, 'You charged me for three bowls. I ate two and a half.'], ['maren', 'You dropped half of one on my floor.'], [0, 'Fair. Keep the change.'], ['*', 'He counts it twice anyway, then puts it by the salt.']] },
+  { id: 'moth_table', p: ['moth', 'errol'], l: [['*', 'Nobody set anything next to her bag.'], [1, 'Not even the pepper?'], [0, 'Especially not the pepper.']] },
+  { id: 'old_hands', p: ['hinge', 'tally', 'moth'], l: [['*', 'Three new chairs and nobody asked for a speech.'], [0, 'Good lock on that back door.'], [1, 'Two exits. Fine.'], [2, 'More tea, less talking.']] },
   { id: 'quiet', l: [['*', 'Too tired to talk. Everybody is asleep at the back table, and Maren is turning the chairs up around them one by one.']] },
 ];
 // a quiet moment in a mission: nobody in sight for a while, two people with something to say
 function chatter(G, dt, idle, said) { const c = G.chat ??= { quiet: 0, wait: 7 }; if (G.over || G.arena || hostile(G).some(f => f.seen > .3) || G.ops.some(o => o.down && !o.lost)) { c.quiet = 0; return; } c.quiet += dt; if (c.quiet < c.wait || !idle) return; const T = team(G), id = o => o.who || (o.cold ? 'res' : FIRST[o.id]), L = CHAT.map((q, i) => [q, i]).filter(([q, i]) => !said.includes(i) && q.p.every(k => T.some(o => id(o) === k))); c.quiet = 0; c.wait = 20; if (!L.length) return; const [q, i] = L[Math.random() * L.length | 0]; said.push(i); for (const [n, s] of q.l) G.radio.push({ who: T.find(o => id(o) === q.p[n]).id, s, t: G.time }); }
-if (typeof window !== 'undefined') Object.assign(window, { VOICE, CHAT, TABLE, FALL, chatter });
+if (typeof window !== 'undefined') Object.assign(window, { VOICE, CHAT, TABLE, FALL, RIVAL_CAST, RIVAL_BARKS, rivalBark, chatter });
