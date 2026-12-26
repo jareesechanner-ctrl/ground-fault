@@ -1,6 +1,6 @@
 // MOTION. Weight, vaults, slides, running entries, and what the squad does on its own when a plan meets bullets.
 const RUNAT = 3.4; // speed that counts as a run
-const hop = (t, run) => !!t && !(t.fire > 0) && ((JUMP && t.obj === 'shelf') || (low(t) && t.obj !== 'drum') || (run && t.wall === 'glass'));
+const hop = (t, run) => !!t && !(t.fire > 0) && ((JUMP && t.obj === 'shelf') || (low(t) && t.obj !== 'drum' && t.obj !== 'brazier') || (run && t.wall === 'glass'));
 const jolt = (G, a, k) => { if (!G.jolt || G.jolt.k * G.jolt.t < k * .2) G.jolt = { a, k, t: .22 }; };
 function moveTo(G, u, x, y, v, dt) { // momentum: heading turns slower the faster you go, and you brake into a stop. returns 'at' | 'go' | 'wait'
   if (u.vault) return 'go'; const el = !u.team ? u.id : null; if (el) { v *= TRAIT[el].spd * (u.quick || 1); JUMP = el === 'air'; } const d = Math.hypot(x - u.x, y - u.y), a = Math.atan2(y - u.y, x - u.x); if (d < .08) return 'at';

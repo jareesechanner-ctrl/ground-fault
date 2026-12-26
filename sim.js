@@ -3,8 +3,8 @@ const T2 = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angd = (a, b) => { let d = (b - a) % T2; if (d > Math.PI) d -= T2; if (d < -Math.PI) d += T2; return d; };
 const WALLS = { '#': 'concrete', '=': 'drywall', P: 'polymer', G: 'glass' };
-const FLOORS = { '.': 'concrete', ':': 'road', ',': 'lab', w: 'timber', g: 'grate', o: 'deep', '~': 'lab' };
-const OBJ = { c: 'crate', k: 'bench', B: 'drum', s: 'shelf', t: 'table', V: 'car', p: 'pipe' };
+const FLOORS = { '.': 'concrete', ':': 'road', ',': 'lab', w: 'timber', g: 'grate', o: 'deep', '~': 'lab', q: 'grass', d: 'dirt', y: 'dry', n: 'sand', r: 'grass' };
+const OBJ = { c: 'crate', k: 'bench', B: 'drum', s: 'shelf', t: 'table', V: 'car', p: 'pipe', T: 'tree', O: 'rock', M: 'cliff', Y: 'hedge', L: 'log', F: 'brazier', U: 'planter' }, TALLO = { shelf: 1, tree: 1, cliff: 1, hedge: 1 };
 
 function newGame(m, load = {}, seed = 7) { m = roomy(m);
   const h = m.map.length, w = m.map[0].length;
@@ -20,7 +20,7 @@ function newGame(m, load = {}, seed = 7) { m = roomy(m);
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const n = m.map[y + dy]?.[x + dx]; if (FLOORS[n] && n !== '~' && n !== 'o') { t.floor = FLOORS[n]; break; } }
     }
     if (c === '~') t.water = 1; if (c === 'g') t.water = .6;
-    t.fuel = t.obj === 'crate' ? 14 : t.obj === 'drum' ? 8 : t.obj === 'table' ? 10 : t.floor === 'timber' ? 10 : 0;
+    t.fuel = t.obj === 'crate' ? 14 : t.obj === 'drum' ? 8 : t.obj === 'table' ? 10 : t.floor === 'timber' ? 10 : { tree: 12, hedge: 7, log: 9 }[t.obj] || (c === 'r' ? 4 : t.floor === 'dry' ? 5 : 0); if (c === 'r') t.reed = 1;
     if (c === '@') spawns.push([x + .5, y + .5]);
     if (DATA.foes[c]) { const T = m.tough || 1, b = DATA.foes[c], f = T === 1 ? b : { ...b, hp: b.hp * T, dmg: b.dmg * (1 + (T - 1) * .6) }; G.foes.push({ ...f, wind: null, wd: f.wind, team: 1, faction: 1, max: f.hp, x: x + .5, y: y + .5, face: Math.PI / 2, post: 0, id: G.foes.length, stam: 100, stun: 0, cool: 0, aware: 0, state: 'idle', path: null, t: G.foes.length * 1.7, blind: 0, px: 0, py: 0, wt: 0, seen: 0, ghost: null }); }
     if (c === 'E') G.items.push({ k: 'evidence', x: x + .5, y: y + .5, got: false });
@@ -38,12 +38,12 @@ const VOID = { x: -9, y: -9, floor: 'concrete', wall: 'concrete', door: null, ob
 const at = (G, x, y) => x >= 0 && y >= 0 && x < G.w && y < G.h ? G.t[(y | 0) * G.w + (x | 0)] : VOID;
 const inb = (G, x, y) => x >= 0 && y >= 0 && x < G.w && y < G.h;
 const solid = t => !!(t.wall || t.stone > 0 || t.obj || (t.door === 'steel' && !t.open));
-const opaque = t => !!((t.wall && t.wall !== 'glass') || (t.door && !t.open) || t.obj === 'shelf' || (t.stone > 0 && t.tall));
+const opaque = t => !!((t.wall && t.wall !== 'glass') || (t.door && !t.open) || TALLO[t.obj] || (t.stone > 0 && t.tall));
 // walls are thin slabs down the middle of their tile, joined to whatever wall or door is next to them
 const TW = .17, joins = (G, x, y) => { if (!inb(G, x, y)) return false; const n = at(G, x, y); return !!(n.wall || n.gate); }, isWall = (G, x, y) => inb(G, x, y) && !!at(G, x, y).wall;
-function slab(G, t, x, y) { const u = x - t.x - .5, v = y - t.y - .5, U = Math.abs(u), W = Math.abs(v); if ((t.obj === 'shelf' || (t.stone > 0 && t.tall)) && !t.wall) return U < .46 && W < .46; if (t.door && !t.wall) return joins(G, t.x, t.y - 1) && joins(G, t.x, t.y + 1) ? U < .11 : W < .11; const sx = u < 0 ? -1 : 1, sy = v < 0 ? -1 : 1; if (U < TW && W < TW) return true; if (W < TW && joins(G, t.x + sx, t.y)) return true; if (U < TW && joins(G, t.x, t.y + sy)) return true; return isWall(G, t.x + sx, t.y) && isWall(G, t.x, t.y + sy) && isWall(G, t.x + sx, t.y + sy); }
+function slab(G, t, x, y) { const u = x - t.x - .5, v = y - t.y - .5, U = Math.abs(u), W = Math.abs(v); if ((TALLO[t.obj] || (t.stone > 0 && t.tall)) && !t.wall) return t.obj === 'tree' ? U < .27 && W < .27 : U < .46 && W < .46; if (t.door && !t.wall) return joins(G, t.x, t.y - 1) && joins(G, t.x, t.y + 1) ? U < .11 : W < .11; const sx = u < 0 ? -1 : 1, sy = v < 0 ? -1 : 1; if (U < TW && W < TW) return true; if (W < TW && joins(G, t.x + sx, t.y)) return true; if (U < TW && joins(G, t.x, t.y + sy)) return true; return isWall(G, t.x + sx, t.y) && isWall(G, t.x, t.y + sy) && isWall(G, t.x + sx, t.y + sy); }
 const gas = t => t.smoke + t.steam;
-const earthy = t => !!t && (t.floor === 'concrete' || t.floor === 'road');
+const SOIL = { concrete: 1, road: 1, grass: 1, dirt: 1, dry: 1, sand: 1 }, earthy = t => !!t && (!!SOIL[t.floor]);
 const fxp = (G, k, x, y, o = {}) => (o.el === 'plain' && (o.el = 'earth'), G.fx.push({ k, x, y, t: 0, life: .5, ...o }));
 const alive = u => u.hp > 0 && !u.down && !u.cuffed;
 const team = G => G.ops.filter(alive), hostile = G => G.foes.filter(alive);
@@ -142,7 +142,7 @@ function noise(G, x, y, r) { for (const f of hostile(G)) if (Math.hypot(f.x - x,
 function around(G, x, y, r, fn) { for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) if (inb(G, i, j) && Math.hypot(i + .5 - x, j + .5 - y) <= r) fn(at(G, i, j)); }
 function reach(G, x, y, r) { // tiles in radius connected without crossing walls
   const o = []; around(G, x, y, r, t => { const c = { x: t.x + .5, y: t.y + .5 }; if (!t.wall && !(t.door && !t.open) && t.stone <= 0 && clearHard(G, { x, y }, c)) o.push(t); }); return o; }
-const clearHard = (G, a, b) => { const n = Math.ceil(dist(a, b) / .09); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, t = at(G, x, y); if (t.wall || (t.door && !t.open) || t.obj === 'shelf' || (t.stone > 0 && t.tall)) { if (t.x === (b.x | 0) && t.y === (b.y | 0)) return true; if (slab(G, t, x, y)) return false; } } return true; };
+const clearHard = (G, a, b) => { const n = Math.ceil(dist(a, b) / .09); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, t = at(G, x, y); if (t.wall || (t.door && !t.open) || TALLO[t.obj] || (t.stone > 0 && t.tall)) { if (t.x === (b.x | 0) && t.y === (b.y | 0)) return true; if (slab(G, t, x, y)) return false; } } return true; };
 function ignite(G, t, s = 4) { if (t.wall || t.floor === 'deep' || t.stone > 0 || (t.door && !t.open)) return; if (G.halon.some(h => h.done && inR(t, h.r))) return; if (t.water > .1 || t.ice) { t.water = Math.max(0, t.water - .6); if (t.ice) { t.ice = 0; t.water = .6; } t.steam = Math.max(t.steam, .9); if (t.water > .1) return; } t.fire = Math.max(t.fire, s); t.scorch = 1; }
 const inR = (t, r) => t.x >= r[0] && t.y >= r[1] && t.x <= r[2] && t.y <= r[3];
 function smash(G, t, a, by) { const was = t.wall || t.door; t.wall = null; if (t.door) { t.door = null; } t.open = false; t.brittle = 0; if (was !== 'glass') t.rubble = 1; G.dirty = G.bpDirty = true; fxp(G, was === 'glass' ? 'glass' : was === 'steel' ? 'ice' : 'rubble', t.x + .5, t.y + .5, { a, life: .9 }); if (was !== 'glass') { const n = at(G, clamp(t.x + Math.round(Math.cos(a)), 0, G.w - 1), clamp(t.y + Math.round(Math.sin(a)), 0, G.h - 1)); if (!solid(n) && !n.door && n.floor !== 'deep') n.rubble = 1; } }
@@ -247,7 +247,7 @@ function stepOp(G, o, dt) {
   }
   else if (q.k === 'wait') { if (!shooting) turn(o, Math.atan2(q.y - o.y, q.x - o.x), 6 * dt); const L = G.links?.[q.l], p = G.ops.find(u => u.id === q.who); if (L ? G.time > L.t : !alive(p) || ![...p.orders, ...(p.plan || [])].some(z => z.l === q.l)) o.orders.shift(); }
   else if (q.k === 'hold') { if (!shooting && o.look != null) turn(o, o.look, 6 * dt); }
-  else if (q.k === 'shove') { const t = at(G, q.x, q.y), a = Math.atan2(q.y - o.y, q.x - o.x); turn(o, a, 12 * dt); if (!t.obj || t.obj === 'shelf') { o.orders.shift(); return; } q.w = (q.w || 0) + dt; if (q.w < .22) return; o.bash = .24; o.orders.shift(); if (slide(G, t, q.a ?? a, o)) { o.stam = Math.max(0, o.stam - 8); fxp(G, 'dust', q.x, q.y, { life: .4 }); G.sfx?.('scuff'); noise(G, q.x, q.y, 4); } else { chipCover(G, t, 1, a); } }
+  else if (q.k === 'shove') { const t = at(G, q.x, q.y), a = Math.atan2(q.y - o.y, q.x - o.x); turn(o, a, 12 * dt); if (!t.obj || (TALLO[t.obj] && t.obj !== 'tree')) { o.orders.shift(); return; } q.w = (q.w || 0) + dt; if (q.w < (t.obj === 'tree' ? 1.1 : t.obj === 'rock' && o.id !== 'earth' ? .7 : .22)) return; o.bash = .24; o.orders.shift(); if (slide(G, t, q.a ?? a, o)) { o.stam = Math.max(0, o.stam - 8); fxp(G, 'dust', q.x, q.y, { life: .4 }); G.sfx?.('scuff'); noise(G, q.x, q.y, 4); } else { chipCover(G, t, 1, a); } }
   else if (q.k === 'smash') { const t = at(G, q.x, q.y), a = Math.atan2(q.y - o.y, q.x - o.x); turn(o, a, 14 * dt); if (t.wall !== 'glass') { o.orders.shift(); return; } q.w = (q.w || 0) + dt; if (q.w < .18) return; o.bash = .24; o.orders.shift(); smash(G, t, a, o); jolt(G, a, 4); G.sfx?.('hit'); noise(G, q.x, q.y, 7); for (const f of hostile(G)) if (dist(f, t) < 2.1) stun(f, .7); }
   else if (q.k === 'kick' || q.k === 'open') { const t = at(G, q.x, q.y), a = Math.atan2(q.y - o.y, q.x - o.x); turn(o, a, 14 * dt); if (!t.door || t.open) { o.orders.shift(); return; } if (locked(t)) { say(G, 'locked', o.id, 2); G.needs = t; o.orders.shift(); return; } q.w = (q.w || 0) + dt; if (q.k === 'kick' && q.w > .16) { o.bash = Math.max(o.bash || 0, .12); o.combo = 1; } if (q.w < (q.k === 'kick' ? .26 : .5)) return; o.orders.shift(); o.look = a;
     if (t.door === 'steel' && !t.brittle) { say(G, 'steel', o.id, 3); G.log.mat.push('Kick on a steel door'); return; }
@@ -307,7 +307,7 @@ function stepShots(G, dt) {
       if (infuse(G, s, t)) { s.dead = 1; continue; }
       if (t.brittle && t.door && (s.k === 'disc' || s.k === 'spike')) { combo(G, 'Shatter breach'); smash(G, t, s.a); s.dead = 1; continue; }
       if (s.k === 'bullet' && hits && opaque(t) && (t.wall === 'drywall' || t.door === 'wood') && (s.pen === t || (!s.pen && s.tried !== t && (s.tried = t, G.rnd() < .4)))) { if (s.pen !== t) { s.pen = t; s.dmg *= .55; fxp(G, 'spark', s.x, s.y, { life: .2, c: 'bullet' }); } continue; }
-      if (hits && opaque(t)) { s.dead = 1; if ((t.obj === 'shelf' || tall(t)) && !t.wall) chipCover(G, t, s.k === 'disc' || s.k === 'spike' ? 1.5 : s.k === 'bullet' ? .1 : .4, s.a); if ((s.k === 'disc' || s.k === 'spike') && (t.wall === 'drywall' || (t.door === 'wood' && !locked(t)))) { if ((t.hp = (t.hp ?? 2) - 1) <= 0) smash(G, t, s.a); else shake(t); } if (IMP[s.k]) fxp(G, 'imp', s.x, s.y, { life: .42, a: s.a, el: IMP[s.k], z: .8 }); if (s.k !== 'flame') fxp(G, s.k === 'disc' || s.k === 'spike' ? 'rock' : s.k === 'ice' ? 'chips' : 'spark', s.x, s.y, { life: .4, c: s.k, a: s.a + Math.PI }); if (s.k === 'ice') decal(G, 'frost', s.x, s.y, s.a); continue; }
+      if (hits && opaque(t)) { s.dead = 1; if ((TALLO[t.obj] || tall(t)) && !t.wall) chipCover(G, t, s.k === 'disc' || s.k === 'spike' ? 1.5 : s.k === 'bullet' ? .1 : .4, s.a); if ((s.k === 'disc' || s.k === 'spike') && (t.wall === 'drywall' || (t.door === 'wood' && !locked(t)))) { if ((t.hp = (t.hp ?? 2) - 1) <= 0) smash(G, t, s.a); else shake(t); } if (IMP[s.k]) fxp(G, 'imp', s.x, s.y, { life: .42, a: s.a, el: IMP[s.k], z: .8 }); if (s.k !== 'flame') fxp(G, s.k === 'disc' || s.k === 'spike' ? 'rock' : s.k === 'ice' ? 'chips' : 'spark', s.x, s.y, { life: .4, c: s.k, a: s.a + Math.PI }); if (s.k === 'ice') decal(G, 'frost', s.x, s.y, s.a); continue; }
       if (low(t) && coverHit(G, s, t)) { s.dead = 1; continue; }
       if (fieldStop(G, s)) continue;
       const tgts = G.ffa ? [...G.ops, ...G.foes].filter(u => u !== s.src && (u.faction ?? u.team) !== (s.faction ?? s.src?.faction ?? s.team)) : (s.team ? G.ops : G.foes);

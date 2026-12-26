@@ -1,9 +1,9 @@
 // TACTICS. Cover, aimed attacks, two-fighter combos, fields that change whatever passes through them, and getting people back up.
-const low = t => !!t && ((t.stone > 0 && !t.tall) || (!!t.obj && t.obj !== 'shelf')), mid = t => ({ x: t.x + .5, y: t.y + .5 });
+const low = t => !!t && ((t.stone > 0 && !t.tall) || (!!t.obj && !TALLO[t.obj])), mid = t => ({ x: t.x + .5, y: t.y + .5 });
 const covered = (G, u, p) => { const a = Math.atan2(p.y - u.y, p.x - u.x); return [.65, .95, 1.15].some(d => { const x = u.x + Math.cos(a) * d, y = u.y + Math.sin(a) * d; return inb(G, x, y) && low(at(G, x, y)); }); };
 const nextLow = (G, x, y) => { let b = null, bd = 1.2; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!inb(G, x + i, y + j)) continue; const t = at(G, x + i, y + j), d = Math.hypot(t.x + .5 - x, t.y + .5 - y); if (low(t) && d < bd) { bd = d; b = t; } } return b; };
 function brace(G, u) { u.hug = (u.vel || 0) < .35 && !u.guarding && !u.px && !u.py && !(u.burn > 0) ? nextLow(G, u.x, u.y) : null; u.duck = !!u.hug && !u.wind && !u.charge && !u.melee && !(u.strike > .06) && !(u.bash > 0); }
-const HARD = { crate: 2, bench: 3, drum: 1, shelf: 3, table: 3, car: 60, pipe: 1 };
+const HARD = { crate: 2, bench: 3, drum: 1, shelf: 3, table: 3, car: 60, pipe: 1, tree: 3, rock: 7, cliff: 1e9, hedge: 3, log: 4, brazier: 1, planter: 3 };
 function chipCover(G, t, n, a) { t.hp = (t.hp ?? (t.stone > 0 ? 4 : HARD[t.obj])) - n; shake(t); if (t.hp > 0) return; if (t.stone > 0) { t.stone = .01; t.hp = undefined; fxp(G, 'rock', t.x + .5, t.y + .5, { life: .4, a }); } else { t.hp = undefined; breakObj(G, t, a); } }
 // a gap people have to walk through: never let a crate plug it
 const gap = (G, t) => { const w = (i, j) => !inb(G, t.x + i, t.y + j) || !!at(G, t.x + i, t.y + j).wall; return !!t.door || (w(1, 0) && w(-1, 0)) || (w(0, 1) && w(0, -1)); };

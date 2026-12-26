@@ -39,6 +39,9 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `breath.js` | Stamina, Winded, cooldowns and the waiting rule for bends, dashes and abilities. All the numbers are in `TIRE` at the top |
 | `duel.js` | Breathers, surprise hits, sentries, people diving for cover, snipers. Shots before a rest are in `CLIP` at the top, the sniper's numbers are in `SNIPE` |
 | `street.js` | Crew size limits per job, retainers, raids, injuries, and why people leave |
+| `turf.js` | When you become a clan, who holds each area of the city, and sending a crew without you. Numbers are in `CLANR` at the top |
+| `lead.js` | How a crew sent without you plays the real mission, and the short report afterwards |
+| `wild.js`, `wildview.js` | Outdoors: reeds, trees that fall, boulders that roll, ice bridges, braziers, darkness, and props that fit each place. The top of `wild.js` lists the map letters |
 | `feel.js` | Hit pauses, shake, slow motion on the last enemy, footsteps, and smooth drawing between steps |
 | `clear.js`, `duelview.js` | What the mouse shows, sentry lines, the sniper's aim, and the one label each person gets |
 | `clean.js`, `arms.js` | Labels and attack markers in missions, weapons people carry |
@@ -53,7 +56,7 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `cloaks.js`, `cloth.js` | Clan cloaks and marks, and how the cloth moves |
 | `view3.js`, `kit.js`, `fighter.js`, `render.js`, `body.js` | 3D view, materials, characters, effects |
 
-Scripts load in the order listed in `index.html`, and that order matters. Later files wrap functions from earlier ones, so do not reorder or merge them.
+Scripts load in the order listed in `index.html`, and that order matters. Later files wrap functions from earlier ones, so do not reorder or merge them. All files share one global scope, so check that a new function or constant name is not already used in another file.
 
 ## Built with
 

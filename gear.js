@@ -1,7 +1,8 @@
 // GEAR. What beats what, what each crew built to survive it, things anybody can throw, the newer moves, people with no element, and bigger rooms.
 // ---- rooms: every map gets extra columns and rows inside its rooms. Walls stay one thick, doors stay one wide, nobody is copied ----
-const ROOMY = { x: .24, y: .2 }, ROOMS = new WeakMap();
-function roomy(m) { if (m.arena || m.zones || m.core || m.pit || m.tight || m === DATA.hero) return m; if (ROOMS.has(m)) return ROOMS.get(m); const FL = '.:,wg~o', WL = '#=PG', DR = 'DSKXR';
+// wide screens get wide rooms: the old maps are tall, and half a PC screen was going to waste
+const ROOMY = typeof innerWidth === 'number' && innerWidth < 720 ? { x: .3, y: .26 } : { x: .78, y: .12 }, ROOMS = new WeakMap();
+function roomy(m) { if (m.arena || m.zones || m.core || m.pit || m.tight || m === DATA.hero) return m; if (ROOMS.has(m)) return ROOMS.get(m); const FL = '.:,wg~oqdynr', WL = '#=PG', DR = 'DSKXR';
   const grow = (rows, n) => { const W = rows[0].length, H = rows.length, use = new Array(W).fill(0), cost = x => { let c = 0; for (let y = 0; y < H; y++) { const a = rows[y][x], b = rows[y][x + 1]; if (a === 'V' && b === 'V') c += 40; if (DR.includes(a) || DR.includes(b)) c += .6; if (/[1-8EH@]/.test(a)) c += .4; if ('ckBst'.includes(a)) c += .5; if (WL.includes(a) && !WL.includes(b) && !DR.includes(b)) c += .25; } return c + use[x] * 2.2; };
     for (let i = 0; i < n; i++) { const t = (i + .5) / n * (W - 2); let b = 1, bs = 1e9; for (let x = 1; x < W - 2; x++) { const s = cost(x) + Math.abs(x - t) * .7; if (s < bs) { bs = s; b = x; } } use[b]++; }
     const at2 = [0]; for (let x = 0; x < W; x++) at2.push(at2[x] + 1 + use[x]); const out = rows.map((r, y) => { let s = ''; for (let x = 0; x < W; x++) { s += r[x]; for (let k = 0; k < use[x]; k++) s += fill(r[x], r[x + 1], r[x - 1]); } return s; }); return { out, map: v => at2[Math.floor(v)] + (v - Math.floor(v)) }; };

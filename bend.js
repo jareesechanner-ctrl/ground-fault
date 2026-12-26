@@ -250,6 +250,7 @@ function findBendSource(G, o, sx, sy) {
     const prox = 1.4 - d * .45;
     if (t.fire > 0) put('fire', 3.1 + prox, { real: true, power: 1.2 + Math.min(.6, t.fire * .06), label: 'Live Fire', sx: t.x + .5, sy: t.y + .5 });
     else if (t.lava > 0) put('fire', 3.0 + prox, { real: true, power: 1.45, label: 'Magma Pool', sx: t.x + .5, sy: t.y + .5 });
+    else if (t.obj === 'brazier') put('fire', 2.9 + prox, { real: true, power: 1.35, label: 'Brazier', sx: t.x + .5, sy: t.y + .5 });
     else if (t.obj === 'drum') put('fire', 2.4 + prox, { real: true, power: 1.3, label: 'Fuel Drum', sx: t.x + .5, sy: t.y + .5 });
 
     if (t.floor === 'deep') put('water', 3.1 + prox, { real: true, deep: true, power: 1.65, label: 'Deep Water', sx: t.x + .5, sy: t.y + .5 });
@@ -259,6 +260,8 @@ function findBendSource(G, o, sx, sy) {
     if (t.smoke > .2 || t.steam > .2) put('air', 2.5 + prox, { real: true, hasGas: true, power: 1.25, label: t.steam > t.smoke ? 'Steam Cloud' : 'Smoke Cloud', sx: t.x + .5, sy: t.y + .5 });
 
     if (t.stone > 0) put('earth', 2.8 + prox, { real: true, hasCover: true, power: 1.45, label: 'Stone Slab', sx: t.x + .5, sy: t.y + .5 });
+    else if (t.obj === 'rock') put('earth', 3.1 + prox, { real: true, hasCover: true, rock: true, power: 1.5, label: 'Boulder', sx: t.x + .5, sy: t.y + .5 });
+    else if (t.obj === 'planter') put('earth', 2.6 + prox, { real: true, hasCover: true, power: 1.3, label: 'Planter Soil', sx: t.x + .5, sy: t.y + .5 });
     else if (t.obj === 'crate' || t.obj === 'bench') put('earth', 2.2 + prox, { real: true, hasCover: true, power: 1.25, label: 'Cover Slab', sx: t.x + .5, sy: t.y + .5 });
     else if (t.wall === 'drywall' || t.wall === 'concrete') put('earth', 2.1 + prox, { real: true, hasCover: true, power: 1.3, label: 'Wall Stone', sx: t.x + .5, sy: t.y + .5 });
     else if (t.rubble || t.crater) put('earth', 2.0 + prox, { real: true, hasCover: true, power: 1.2, label: 'Rubble', sx: t.x + .5, sy: t.y + .5 });
@@ -305,6 +308,7 @@ function classifyBend(G, o, src, pts) {
     return { el, sub: 'tidal_surge', tag: src.deep ? 'Tidal Basin Surge' : 'Water Surge', pts: clean };
   }
   if (el === 'earth') {
+    if (src.rock && len >= 1.2) return { el, sub: 'boulder', tag: 'Roll the Boulder', pts: clean };
     if (src.hasCover && len >= 1.5 && curve <= .18) return { el, sub: 'boulder', tag: 'Rip & Hurl Stone', pts: clean };
     if (curve > .18 && len >= 1.4) return { el, sub: 'rock_wall', barrier: true, tag: 'Raise Stone Cover', pts: clean };
     return { el, sub: 'rock_wave', tag: 'Seismic Rock Wave', pts: clean };
@@ -525,7 +529,8 @@ function execBend(G, o, q) {
   if (el === 'earth' && q.sub === 'boulder') {
     const t0 = at(G, pts[0][0], pts[0][1]);
     if (t0.stone > 0) { t0.stone = 0; t0.hp = undefined; t0.rubble = 1; G.dirty = true; }
-    else if (t0.obj === 'crate' || t0.obj === 'bench') chipCover(G, t0, 2, Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]));
+    else if (t0.obj === 'rock') { rollRock(G, t0, Math.atan2(pts[pts.length - 1][1] - pts[0][1], pts[pts.length - 1][0] - pts[0][0]), o); return true; }
+    else if (t0.obj === 'crate' || t0.obj === 'bench' || t0.obj === 'planter') chipCover(G, t0, 2, Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]));
     else if (t0.rubble) t0.rubble = 0;
     const tail = pts[pts.length - 1], prev = pts[pts.length - 2];
     const dir = Math.atan2(tail[1] - prev[1], tail[0] - prev[0]);
@@ -680,7 +685,8 @@ function applyStreamHead(G, S, x, y, a) {
         } else if (t.door === 'steel' && !t.open) { t.brittle = 25; G.dirty = true; }
       } else {
         if (t.fire > 0) { t.fire = 0; t.steam = Math.max(t.steam, 1.4); if (!o.team) combo(G, 'Steam screen'); }
-        else if (t.floor !== 'deep') { t.water = Math.max(t.water, 1); t.ice = 0; }
+        else if (t.floor === 'deep') iceBridge(G, t, 16);
+        else if (t.floor !== 'floe') { t.water = Math.max(t.water, 1); t.ice = 0; }
         fxp(G, 'splash', x, y, { life: .4 });
       }
     } else if (S.el === 'earth') {
@@ -709,7 +715,7 @@ function applyStreamHead(G, S, x, y, a) {
         t.smoke *= .25; t.steam *= .25;
       }
       if (t.wall === 'glass') smash(G, t, a, o);
-      if (t.obj === 'crate') slide(G, t, a, o);
+      if (t.obj === 'crate') slide(G, t, a, o); else if (t.obj === 'tree') chipCover(G, t, 1.6 * (S.power || 1), a);
     }
   }
 
