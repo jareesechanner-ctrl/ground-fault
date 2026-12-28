@@ -45,7 +45,7 @@ window.TECH = (G, L, o) => { const { W, one, tint, strapC, metal } = o, T = o.T 
   for (const [x, z, l, r] of [[.86, .75, .34, .1], [-1.0, .5, .27, -.12], [.7, -.95, .3, .08]]) { let y = .63; for (let i = 0; i < 4; i++) { const h = l / 4; G.block([W * x + r * i * .1, y - h / 2, W * z * (1.12 + i * .05)], [.02, .008], [.02, .008], h * 1.05, i === 3 ? tint(c, .3) : c, i < 2 ? one('hip') : [['hip', .6], [x > 0 ? 'thL' : 'thR', .4]], [z > 0 ? -.08 : .08, 0, r]); y -= h; } } };
 // ---- who flies what
 window.CLOAKS = { // squad by clan, then by person
-  wair: { pat: 'chev', cut: 'tails', mark: 'gust', c: ['#1f6f5c', '#e8e2cc', '#7de0c0'], len: .56 }, stide: { pat: 'wave', cut: 'ragged', mark: 'drop', c: ['#26406f', '#3f78b4', '#bfe8ff'], len: .6 },
+  wair: { pat: 'chev', cut: 'tails', mark: 'gust', c: ['#1f6f5c', '#e8e2cc', '#7de0c0'], len: .56 }, courier: { pat: 'chev', cut: 'ragged', mark: 'gust', c: ['#3d4a24', '#a6e86a', '#e9f7c8'], len: .4 }, breaker: { pat: 'wave', cut: 'square', mark: 'drop', c: ['#2a2f63', '#7f9bff', '#e3e8ff'], len: .42 }, stide: { pat: 'wave', cut: 'ragged', mark: 'drop', c: ['#26406f', '#3f78b4', '#bfe8ff'], len: .6 },
   basing: { pat: 'brick', cut: 'square', mark: 'wall', c: ['#7a5a26', '#3a2c1c', '#e0b04a'], len: .5 }, quarry: { pat: 'strata', cut: 'side', mark: 'pit', c: ['#5a5434', '#b8923f', '#3a3524'], len: .5 },
   sunfire: { pat: 'flame', cut: 'ragged', mark: 'sun', c: ['#8f2018', '#e8862a', '#ffd25a'], len: .54 }, caldera: { pat: 'yoke', cut: 'corners', mark: 'cone', c: ['#2c2226', '#a8321f', '#ff9a3a'], len: .52 }, guard: { pat: 'panel', cut: 'point', mark: 'bow', c: ['#4d5a48', '#2f382e', '#c9b46a'], len: .54 } };
 }

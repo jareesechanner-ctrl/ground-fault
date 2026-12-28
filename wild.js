@@ -4,7 +4,7 @@
 // Reeds hide whoever stands in them until somebody is close, or until they attack.
 const inReeds = (G, u) => { const t = at(G, u.x, u.y); return !!t.reed && !(t.fire > 0); }, hiddenW = (G, u) => !!G.reeds && inReeds(G, u) && !((u.showT ?? -9) > G.time);
 // It is dark out there: a guard sees about eight steps, unless you light yourself up by attacking. Noise does not carry as far either.
-const NIGHT = 8, seesW = sees; sees = function (G, a, b, fov) { return !(G.m.wild && a.team === 1 && !b.team && !((b.showT ?? -9) > G.time) && dist(a, b) > NIGHT) && !(G.reeds && dist(a, b) > 2.6 && hiddenW(G, b)) && seesW(G, a, b, fov); };
+const NIGHT = 8, seesW = sees; sees = function (G, a, b, fov) { return !(G.m.wild && a.team === 1 && !b.team && !((b.showT ?? -9) > G.time) && dist(a, b) > (G.m.day ? 13 : NIGHT)) && !(G.reeds && dist(a, b) > 2.6 && hiddenW(G, b)) && seesW(G, a, b, fov); };
 const noiseW = noise; noise = function (G, x, y, r) { noiseW(G, x, y, G.m.wild && r > 4 ? r * .7 : r); };
 // a felled tree lies where it lands: two or three pieces of cover, and whoever was standing there
 function topple(G, t, a) { a = Math.round(a / (Math.PI / 4)) * Math.PI / 4; const c = Math.cos(a), s = Math.sin(a), burn = t.fire; t.obj = null; t.hp = undefined; t.fuel = 0; t.stump = 1; G.dirty = true; G.timber = (G.timber || []).filter(q => G.time - q.t < 1); G.timber.push({ x: t.x + .5, y: t.y + .5, a, t: G.time });

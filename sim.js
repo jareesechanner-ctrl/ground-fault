@@ -102,7 +102,7 @@ function smooth(G, p, virt) { // string pulling so tap-moves walk straight
 // ---- orders (called by the UI) ----
 const planPos = o => { for (let i = o.orders.length - 1; i >= 0; i--) if (o.orders[i].a === 'ride') return { x: o.orders[i].x, y: o.orders[i].y }; else if (o.orders[i].k === 'move') { const p = o.orders[i].path; return { x: p[p.length - 1][0], y: p[p.length - 1][1] }; } return { x: o.x, y: o.y }; };
 const virtual = G => { const s = new Set(); for (const o of G.ops) for (const q of o.orders) if (q.k === 'cast' && (q.a === 'breach' || q.a === 'blast')) { const t = at(G, q.x, q.y); if (q.a === 'breach' ? t.wall !== 'polymer' : t.door) s.add((q.y | 0) * G.w + (q.x | 0)); } return s; };
-function orderMove(G, o, x, y, sprint, fresh) { if (!inb(G, x, y)) return false; RUN = sprint === true; JUMP = o.id === 'air'; const p = planPos(o), v = virtual(G), path = smooth(G, astar(G, p.x, p.y, x, y, v), v); if (!path || path.length < 2) return false; path.shift(); sprint ||= false; const l = o.orders[o.orders.length - 1]; if (!fresh && l?.k === 'move' && !l.auto && l.sprint === sprint) l.path.push(...path); else o.orders.push({ k: 'move', path, sprint }); return true; }
+function orderMove(G, o, x, y, sprint, fresh) { if (!inb(G, x, y)) return false; RUN = sprint === true; JUMP = o.id === 'air'; const p = planPos(o), v = virtual(G), path = smooth(G, astar(G, p.x, p.y, x, y, v), v); if (!path || path.length < 2) return false; path.shift(); sprint ||= false; const l = o.orders[o.orders.length - 1]; if (!fresh && l?.k === 'move' && !l.auto && l.sprint === sprint) { const j = l.path.length - 1; l.path.push(...path); bendJoin(G, o, l, j); } else o.orders.push({ k: 'move', path, sprint }); return true; }
 function addSynergy(G, n) { G.synergy = clamp((G.synergy || 0) + n, 0, 100); if (!G.m?.camp) for (const o of G.ops) { if (G.synergy >= 50 && (o.lvl || 0) < 2) o.lvl = 2; if (G.synergy >= 85 && (o.lvl || 0) < 3) o.lvl = 3; } }
 function callCode(G, c) { const w = team(G).filter(o => o.orders[0]?.k === 'hold' && o.orders[0].c === c); for (const o of w) o.orders.shift(); for (const o of team(G)) if (o.plan?.[0]?.k === 'hold' && o.plan[0].c === c) o.plan.shift(); if (w.length > 1) { G.log.syncs++; addSynergy(G, 25); } fxp(G, 'code', 0, 0, { life: .1 }); return w.length; }
 
@@ -131,7 +131,7 @@ function hurt(G, u, dmg, src, how) {
   if (how === 'fire' && u.team === 0) G.log.burn += dmg;
   if (u.hp <= 0) { u.hp = 0; u.down = true; if (u.team === 0) { u.orders = []; if (G.revUsed) u.lost = true; else G.fell = u; fxp(G, 'down', u.x, u.y, { life: 1 }); } else { G.log.downs++; addSynergy(G, 10); if (src?.team === 0) say(G, 'down', src.id, 5); } }
 }
-const stun = (u, s) => { if (alive(u)) u.stun = Math.max(u.stun, s * (u.kind === 'burner' ? .55 : u.wpn && u.team ? .3 : u.el ? .8 : 1)); };
+let stun = (u, s) => { if (alive(u)) u.stun = Math.max(u.stun, s * (u.kind === 'burner' ? .55 : u.wpn && u.team ? .3 : u.el ? .8 : 1)); };
 const shove = (u, a, d) => { if (!alive(u)) return; if (!u.team) d *= TRAIT[u.id].push * (u.alone || 1); if (u.light) d *= u.light; if (u.ward === 'air') d *= .4; if (u.vault?.ride) return; if (u.kind === 'shield') d *= u.mag ? .12 : 1; u.px = Math.cos(a) * d; u.py = Math.sin(a) * d; if (d > 1.1) u.knock = true; const q = u.orders?.[0]; if (q?.k === 'move') q.re = true; u.path = null; };
 function chill(G, u, n, by) { // two ice hits freeze a dry target, one freezes a soaked one
   if (!alive(u) || u.thaw > 0 || u.el === 'water') return; if (at(G, u.x, u.y).water > .2) n = 2; u.chill = (u.chill || 0) + n * (u.ward === 'water' ? .5 : 1); u.chillT = u.ward === 'water' ? 4 : 2.5; u.burn = 0;
@@ -177,14 +177,14 @@ function shoot(G, u, x, y, A) { const a = Math.atan2(y - u.y, x - u.x) + (G.rnd(
 
 function physics(G, u, dt) { // shoves, floor hazards, timers
   for (const k of ['slide', 'skid', 'pin', 'bash', 'cuffing', 'counter', 'strike', 'guardT', 'guardCool', 'dodge', 'spin', 'jet', 'thaw', 'frozen', 'chillT', 'burn', 'stun', 'blind', 'cool', 'cast', 'flash', 'supp', 'slipT', 'winded', 'castLag', 'dashCd']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt);
-  if (!(u.stun > 0)) u.knock = false; if (u.mv > 0) u.mv -= dt; else { u.vel = Math.max(0, (u.vel || 0) - 9 * dt); u.bank = (u.bank || 0) * .85; } if (u.vault) return stepVault(G, u, dt); if (!u.chillT) u.chill = 0; if (u.heat) u.heat = Math.max(0, u.heat - dt * .3);
+  if (!(u.stun > 0)) u.knock = false; if (u.mv > 0) u.mv -= dt; else { u.vel = Math.max(0, (u.vel || 0) - 9 * dt); u.bank = (u.bank || 0) * .85; u.acl = (u.acl || 0) * .86; } if (u.vault) return stepVault(G, u, dt); if (!u.chillT) u.chill = 0; if (u.heat) u.heat = Math.max(0, u.heat - dt * .3);
   if (u.burn > 0) { const w = at(G, u.x, u.y); if (w.water > .2 || w.ice) { u.burn = 0; fxp(G, 'steamy', u.x, u.y, { life: .5 }); } else { hurt(G, u, (u.team ? 9 : 5) * dt, null, 'fire'); if (w.fuel > 0 && G.rnd() < dt * .8) ignite(G, w, 3); } }
   if (u.px || u.py) { const l = Math.hypot(u.px, u.py), s = Math.min(l, 9 * dt), slick = at(G, u.x, u.y).ice > 0 ? .45 : 1, nx = u.x + u.px / l * s, ny = u.y + u.py / l * s, t = at(G, nx + Math.sign(u.px) * .25, ny + Math.sign(u.py) * .25), t2 = at(G, nx, ny);
     if (!t || !t2 || !inb(G, nx + Math.sign(u.px) * .25, ny + Math.sign(u.py) * .25)) { u.px = u.py = 0; stun(u, .6); return; }
     if (t2.floor === 'deep' && !t2.wall) { u.px = u.py = 0; fxp(G, 'splash', nx, ny, { life: .9 }); if (u.team === 1) { u.cuffed = true; u.sunk = true; u.x = nx; u.y = ny; G.log.splash++; G.log.cuffs++; say(G, 'splash', 'air'); } else { if (G.arena) { u.down = u.lost = u.sunk = true; u.x = nx; u.y = ny; u.orders = []; say(G, 'ringout', team(G)[0]?.id, 0); } else { hurt(G, u, 25, null, 'fall'); stun(u, 2); } } return; }
     if ((solid(t) || (t.door && !t.open)) && !(t.floor === 'deep')) { const a = Math.atan2(u.py, u.px); u.px = u.py = 0; splat(G, u, t, l, a); }
     else { u.x = nx; u.y = ny; u.px -= u.px / l * s * slick; u.py -= u.py / l * s * slick; if (t2.fire > 0 && u.team) heat(G, u, 1.2 * dt, null); if (Math.hypot(u.px, u.py) < .02) u.px = u.py = 0; } }
-  const inside = at(G, clamp(u.x, 0, G.w - .01), clamp(u.y, 0, G.h - .01)); if (solid(inside) || inside.floor === 'deep') { let b = null, bd = 9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!inb(G, inside.x + i, inside.y + j)) continue; const n = at(G, inside.x + i, inside.y + j), d = Math.hypot(n.x + .5 - u.x, n.y + .5 - u.y); if (!solid(n) && n.floor !== 'deep' && d < bd) { bd = d; b = n; } } if (b) { const k = Math.min(1, 5 * dt / bd); u.x += (b.x + .5 - u.x) * k; u.y += (b.y + .5 - u.y) * k; u.path = null; } } // never leave anyone stuck in a wall
+  const inside = at(G, clamp(u.x, 0, G.w - .01), clamp(u.y, 0, G.h - .01)); if (solid(inside) || inside.floor === 'deep') { let b = null, bd = 9; for (let r = 1; !b && r < 5; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (!inb(G, inside.x + i, inside.y + j)) continue; const n = at(G, inside.x + i, inside.y + j), d = Math.hypot(n.x + .5 - u.x, n.y + .5 - u.y); if (!solid(n) && n.floor !== 'deep' && d < bd) { bd = d; b = n; } } if (b) { const k = Math.min(1, 5 * dt / bd); u.x += (b.x + .5 - u.x) * k; u.y += (b.y + .5 - u.y) * k; u.path = null; } } // never leave anyone stuck in a wall
   const t = at(G, u.x, u.y); if (t.fire > 0) { hurt(G, u, 16 * dt, null, 'fire'); u.supp = .5; }
   if (t.live > 0) { hurt(G, u, 14 * dt, null, 'shock'); if (u.stun < .3 && u.ward !== 'shock') { stun(u, .9); if (u.team === 0) G.log.shock++; else combo(G, 'Live water'); } }
   if (t.smoke > .4 && u.team === 0) { u.stam = Math.max(0, u.stam - 22 * dt); G.log.smoke += dt; }
@@ -193,7 +193,7 @@ function stepOp(G, o, dt) {
   physics(G, o, dt); if (!alive(o)) return; if (o.vault) { o.wind = o.melee = o.charge = null; return; } if (o.stun > 0) { o.wind = o.charge = o.melee = null; return; } o.charge = null;
   const q = o.orders[0]; let foe = null, bd = 99; RUN = q?.sprint === true; JUMP = o.id === 'air';
   for (const f of hostile(G)) { const d = dist(o, f); const e = d - (o.covering && f.wind?.tg === o.covering ? 6 : 0) + (typeof onPost === 'function' && lone(G) && onPost(o) && !inPost(o, f) ? 20 : 0); if (e < bd && sees(G, o, f)) { bd = e; foe = f; } } if (foe) bd = dist(o, foe);
-  if (!G.arena) for (const f of hostile(G)) if (f.stun > 0 && (f.kind !== 'burner' || f.hp < f.max * .5) && dist(o, f) < 1.25 && clearHard(G, o, f)) { f.cuffT = (f.cuffT || 0) + dt; o.cuffing = .3; if (f.cuffT > .45) { f.cuffed = true; G.log.cuffs++; addSynergy(G, 12); say(G, 'cuff', o.id, 4); fxp(G, 'cuff', f.x, f.y, { life: .8 }); } }
+  if (!G.arena) for (const f of hostile(G)) if (f.stun > 0 && !G.m.dock && (f.kind !== 'burner' || f.hp < f.max * .5) && dist(o, f) < 1.25 && clearHard(G, o, f)) { f.cuffT = (f.cuffT || 0) + dt; o.cuffing = .3; if (f.cuffT > .45) { f.cuffed = true; G.log.cuffs++; addSynergy(G, 12); say(G, 'cuff', o.id, 4); fxp(G, 'cuff', f.x, f.y, { life: .8 }); } }
   if (q?.k === 'atk' && q.f != null) { const T = G.foes[q.f]; if (T && alive(T) && sees(G, o, T)) { foe = T; bd = dist(o, T); } }
   const sprint = q?.k === 'move' && q.sprint === true, A = o.atk; if (q?.k === 'move') o.guard = q.sprint === 'guard' && !(o.guardCool > 0); const wantGuard = !!o.guard && q?.k !== 'cast' && !(o.guardCool > 0) && o.stam > 0;
   if (wantGuard && !o.guarding && (o.guardLeft ?? 0) <= 0) o.guardLeft = 6;
@@ -221,9 +221,9 @@ function stepOp(G, o, dt) {
   else if (!shooting) o.burstR = 0;
   if (!q) { if (!shooting && o.watch) turn(o, Math.atan2(o.watch.y - o.y, o.watch.x - o.x), 6 * dt); else if (!shooting && o.look != null) turn(o, o.look, 6 * dt); return; }
   if (q.k === 'move') { if (q.re) { q.re = false; const e = q.path[q.path.length - 1], p = astar(G, o.x, o.y, e[0], e[1], virtual(G)); if (p) { p.shift(); q.path = p.length ? p : [e]; if (q.lookPts?.length) q.lookPts = q.lookPts.map(lp => ({ ...lp, i: Math.min(lp.i, q.path.length - 1) })); } }
-    const v = (sprint && o.stam > 0 ? DATA.rules.sprint : DATA.rules.walk) * (o.wind || o.melee ? .2 : o.guarding ? .62 : shooting ? .55 : 1) * (drag === 'pull' ? .62 : o.press > .6 && !sprint ? .75 : 1); o.brake = q.path.length === 1 && o.orders.length === 1 || o.orders[1]?.k === 'hold'; const E = q.path[q.path.length - 1], ed = Math.hypot(E[0] - o.x, E[1] - o.y); if (sprint && q.path.length === 1 && ed < 1.5 && ed > .7 && o.vel > 3 && !(o.slide > 0) && nextLow(G, E[0], E[1])) { o.slide = .55; o.brake = true; G.log.slides = (G.log.slides || 0) + 1; fxp(G, 'dust', o.x, o.y, { life: .4 }); G.sfx?.('scuff'); } const r = moveTo(G, o, q.path[0][0], q.path[0][1], v, dt); if (r === 'wait' && !o.stuck && !(o.doorT > 0)) { if ((o.waitT = (o.waitT || 0) + dt) > .4) { o.waitT = 0; q.re = true; } } else o.waitT = 0;
+    const v = (sprint && o.stam > 0 ? DATA.rules.sprint : DATA.rules.walk) * (typeof footWork === 'function' ? footWork(o, shooting) : o.wind || o.melee ? .2 : shooting ? .55 : 1) * (drag === 'pull' ? .62 : o.press > .6 && !sprint ? .75 : 1); let rem = 0; { let X = o.x, Y = o.y; for (const w of q.path) { rem += Math.hypot(w[0] - X, w[1] - Y); X = w[0]; Y = w[1]; if (rem > 2.6) break; } } o.brake = (rem < 2.6 && o.orders.length === 1) || o.orders[1]?.k === 'hold'; o.rem = rem; const E = q.path[q.path.length - 1], ed = Math.hypot(E[0] - o.x, E[1] - o.y); if (sprint && q.path.length === 1 && ed < 1.5 && ed > .7 && o.vel > 3 && !(o.slide > 0) && nextLow(G, E[0], E[1])) { o.slide = .55; o.brake = true; G.log.slides = (G.log.slides || 0) + 1; fxp(G, 'dust', o.x, o.y, { life: .4 }); G.sfx?.('scuff'); } const r = moveTo(G, o, q.path[0][0], q.path[0][1], v, dt); if (r === 'wait' && !o.stuck && !(o.doorT > 0)) { if ((o.waitT = (o.waitT || 0) + dt) > .4) { o.waitT = 0; q.re = true; } } else o.waitT = 0;
     const lp = q.lookPts?.find(z => z.i === 0);
-    if (!shooting) turn(o, drag === 'pull' ? (o.go ?? o.face) + Math.PI : lp ? lp.a : o.watch && !sprint ? Math.atan2(o.watch.y - o.y, o.watch.x - o.x) : Math.atan2(q.path[0][1] - o.y, q.path[0][0] - o.x), (sprint ? 11 : 8) * dt);
+    if (!shooting) turn(o, drag === 'pull' ? (o.go ?? o.face) + Math.PI : lp ? lp.a : o.watch && !sprint ? Math.atan2(o.watch.y - o.y, o.watch.x - o.x) : Math.atan2(q.path[0][1] - o.y, q.path[0][0] - o.x), (sprint ? 11 : 8) * heftOf(o).t * dt);
     o.look = lp ? lp.a : null;
     if (r === 'at' || (q.path.length > 1 && Math.hypot(q.path[0][0] - o.x, q.path[0][1] - o.y) < .28 && !hopAhead(G, o, q.path))) { q.path.shift(); if (q.lookPts?.length) q.lookPts = q.lookPts.map(z => ({ i: z.i - 1, a: z.a })).filter(z => z.i >= 0); if (!q.path.length) o.orders.shift(); } if (sprint && G.rnd() < dt * 2) noise(G, o.x, o.y, 3.5); }
   else if (q.k === 'look') { const a = Math.atan2(q.y - o.y, q.x - o.x); o.look = a; if (shooting || Math.abs(angd(o.face, a)) < .1) o.orders.shift(); else turn(o, a, 7 * dt); }
@@ -278,10 +278,11 @@ function stepFoe(G, f, dt) {
     const oe = o.el || (!o.team && WEAK[o.id] ? o.id : null);
     let sc = -d * 1.1 + (1 - o.hp / Math.max(1, o.max)) * 2.2;
     if (f.el && oe) { if (WEAK[oe] === f.el) sc += 2.6; else if (oe === f.el) sc -= 2.4; }
-    if (o.stun > 0 || o.frozen > 0 || o.winded > 0) sc += 1.4;
+    if (o.stun > 0 || o.frozen > 0 || o.winded > 0) sc += 1.4; else if (o.rec > .3) sc += .7;
     if (!covered(G, o, f)) sc += .9;
     if (f.lastBy === o) sc += 1.1;
     if (o.loose) sc += o.hug ? .8 : 2.4; // nobody is watching this one
+    if (G.arena && !G.ffa) sc += markLean(G, o); else if (calls(G) && o === chiefOf(G) && smart(G) > .55 && !G.ops.some(p => p !== o && alive(p) && dist(p, o) < 3.2)) sc += 1.7; // the chief on their own is worth more than anybody
     if (sc > bSc) { bSc = sc; tg = o; bd = d; }
   }
   if (tg) { f.aware = Math.min(1, f.aware + dt / (f.state === 'idle' ? .4 : .2) * (tg.peek ? .4 : 1)); f.last = { x: tg.x, y: tg.y }; turn(f, Math.atan2(tg.y - f.y, tg.x - f.x), 7 * dt); } else f.aware = Math.max(0, f.aware - dt * .25);
@@ -330,7 +331,7 @@ function defend(G, u, s) {
   if (u.peek && s.src && (s.src.x - u.x) * u.peek.n[0] + (s.src.y - u.y) * u.peek.n[1] < 0 && G.rnd() < .62) { s.dead = 1; fxp(G, 'spark', s.x, s.y, { life: .25, c: s.k }); G.log.frame = (G.log.frame || 0) + 1; return true; }
   if (u.slide > 0 && G.rnd() < .5) { s.miss = u; return true; }
   if (u.team) { if (u.kind === 'burner' && s.k !== 'spike' && s.k !== 'disc' && front && G.rnd() < .35) { block(G, u, s, 'fire'); return true; } if ((u.kind === 'gun' || u.kind === 'gale') && u.aware >= 1 && G.rnd() < .16) return dodge(G, u, s); return false; }
-  const [p, cost] = DATA.ward[u.id]; if (u.stam < cost || (u.id !== 'fire' && !front) || G.rnd() > (u.guarding ? 1 : p)) return false;
+  const [p, cost] = DATA.ward[u.id]; if (u.stam < cost || (u.id !== 'fire' && !front) || G.rnd() > (u.guarding ? 1 : G.m.dock ? 0 : p)) return false;
   if (u.id === 'water' && s.k === 'bolt') return false; // water carries current
   u.stam -= cost * (u.guarding ? .6 : 1); G.log.blocks = (G.log.blocks || 0) + 1; addSynergy(G, 5); say(G, 'block', u.id, 9);
   if (u.id === 'fire' && s.k !== 'flame') return dodge(G, u, s);
@@ -424,7 +425,7 @@ function step(G, dt) {
       }
       if (it.hp > 0 && !it.got) { const t = at(G, it.x, it.y); if (t.fire > 0) { it.hp -= 12 * dt; it.hitT = G.time; } if (t.smoke > .75) it.hp -= 2.5 * dt; if (t.live > 0) { it.hp -= 10 * dt; it.hitT = G.time; } if (it.hp <= 0 && !G.over) G.over = 'hostage'; }
     } else {
-      if (!it.got) for (const o of T) if (dist(o, it) < 1.05 && clearHard(G, o, it)) { it.got = true; fxp(G, 'cuff', it.x, it.y, { life: 1 }); G.radio.push({ who: o.id, s: it.k === 'hostage' ? 'Champion secured. She is breathing.' : 'Got the paperwork.', t: G.time }); }
+      if (!it.got && !(G.m.sneak && it.hold !== false)) for (const o of T) if (dist(o, it) < (G.m.sneak ? 1.25 : 1.05) && clearHard(G, o, it)) { it.got = true; fxp(G, 'cuff', it.x, it.y, { life: 1 }); G.radio.push({ who: o.id, s: it.k === 'hostage' ? 'Champion secured. She is breathing.' : 'Got the paperwork.', t: G.time }); }
       if (it.k === 'hostage' && it.hp > 0) { const t = at(G, it.x, it.y); if (t.fire > 0) it.hp -= 14 * dt; if (t.smoke > .7) it.hp -= 3 * dt; if (t.live > 0) it.hp -= 12 * dt; if (it.hp <= 0 && !G.over) G.over = 'hostage'; }
     }
   }

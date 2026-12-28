@@ -2,7 +2,7 @@
 // ---- pace: missions run slower than real time, and slower again for a moment when a fist fight starts ----
 const PACE = { base: .6, arena: .56, near: .55 };
 const grapple = G => { for (const o of team(G)) for (const f of hostile(G)) if (f.aware >= 1 && dist(o, f) < 2 && (o.melee || f.melee || o.strike > 0 || o.bash > 0 || f.bash > 0 || f.strike > 0 || (f.wind && f.wpn) || (f.charge && f.wpn))) return true; return false; };
-function pace(G, dt) { if (G.pcT > 0) G.pcT -= dt; if (grapple(G)) G.pcT = .7; const w = G.pcT > 0 && !G.arena ? PACE.near : 1; G.pc = (G.pc ?? 1) + (w - (G.pc ?? 1)) * Math.min(1, dt * 6); return (G.arena ? PACE.arena : PACE.base) * G.pc; }
+function pace(G, dt) { if (G.m.dock) return .9; if (G.pcT > 0) G.pcT -= dt; if (grapple(G)) G.pcT = .7; const w = G.pcT > 0 && !G.arena ? PACE.near : 1; G.pc = (G.pc ?? 1) + (w - (G.pc ?? 1)) * Math.min(1, dt * 6); return (G.arena ? PACE.arena : PACE.base) * G.pc; }
 // ---- weapons. reach in tiles, and one special each ----
 const WPN = {
   staff: { n: 'Pole', art: 'Pole strike', reach: 1.95, dmg: 21, cd: 1, wind: .3, run: 3, hp: 165, bat: .75, sp: 'polesweep', min: 0, max: 2, spcd: 6, name: 'Pole fighter' },

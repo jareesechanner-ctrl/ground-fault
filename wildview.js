@@ -29,6 +29,7 @@ if (window.View3) {
   const propW = propGeo; propGeo = function (kind) { return MK[kind] ? MK[kind](new Kit()) : propW(kind); };
   // the crown of a tree goes see-through when it would hide somebody
   let crownG = null, crownA, crownB; const crown = () => { if (!crownG) { crownG = [0, 1].map(v => { const k = new Kit(), C = v ? ['#4c7f5c', '#5c9468', '#3f6f52'] : ['#6f9a52', '#82ad5e', '#5c8547']; ico(k, .62, C[0], 0, 1.45, 0, 1, .82, 1, 1); ico(k, .46, C[1], .32, 1.72, -.14, 1, .8, 1, 2); ico(k, .42, C[2], -.36, 1.4, .16, 1, .8, 1, 3); return k.geo(); }); crownA = paintMat({ vertexColors: true }, .4); crownB = paintMat({ vertexColors: true, transparent: true, opacity: .2, depthWrite: false }, .4); } return crownG; };
+  window.CROWNM = () => (crown(), [crownA, crownB]);
   window.DRESSUP = (G, t, p) => { if (t.obj !== 'tree') return; const g = crown(), m = new THREE.Mesh(g[t.x % 2], crownA), s = .9 + hash(t.x, t.y, 5) * .3; m.castShadow = true; m.rotation.y = hash(t.y, t.x) * 6; m.scale.set(s, .92 + hash(t.x, t.y, 9) * .2, s); p.crown = m; p.add(m); };
   const S3 = Set3.prototype, soft = { grass: 1, dirt: 1, dry: 1, sand: 1 };
   const syncW = S3.sync; S3.sync = function (dt, ui, now) { syncW.call(this, dt, ui, now); const G = this.G; let sig = 0;
