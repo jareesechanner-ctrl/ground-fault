@@ -1,0 +1,38 @@
+// THE FIGHT WITH MAREN. She is not testing whether you win. She is watching what you do when her hands go up.
+// What she believes is rolled with the campaign and never shown. Book principles are put in our words.
+if (typeof window !== 'undefined') {
+  const fire = C => C?.roll?.el === 'fire', n36 = C => parseInt(C.roll.code, 36), hard = C => Math.floor(n36(C) / 11) % 2 === 1, hers = C => ['earth', 'water', 'air'][Math.floor(n36(C) / 7) % 3];
+  const FOE = { air: 0, water: 1, earth: 3 }; let S = null, box = null;
+  const BOOKS = [['The 48 Laws of Power, Law 15', 'An enemy you only half beat comes back.'], ['The Art of War', 'Leave a cornered enemy a way out.'], ['Influence, Cialdini', 'People tend to give back what they are given. That includes mercy.'], ['Never Split the Difference, Voss', 'Before you act, work out how it looks from where they stand.'], ['Crucial Conversations', 'People talk straight only when they feel safe with you.']];
+  // what she does next. [fought on?][does she hold with no mercy?]
+  const AFTER = { 'stop-soft': [14, 'She keeps her hands up a moment longer, waiting for the hit. It does not come. "Dad would have stopped there," she says.'],
+    'stop-hard': [-3, '"You had me and you stopped." She picks up her towel. "Grandad would not have. I am not sure yet if that is good news."'],
+    'hit-soft': [-14, 'She does not hit back. She looks at you from the floor. "There he is," she says. "Grandad\'s boy."'],
+    'hit-hard': [6, 'She spits, and nearly smiles. "Good. I thought the years had made you polite."'],
+    lost: [-2, 'She helps you up. "You are slow," she says. "We will see about the rest another night."'] };
+  const say = t => { if (!box) { box = document.createElement('div'); box.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;pointer-events:none;max-width:88vw;text-align:center;padding:10px 18px;border-radius:10px;background:rgba(10,12,22,.82);color:#fff;font:700 20px/1.35 system-ui'; document.body.append(box); } box.textContent = t; box.style.display = t ? 'block' : 'none'; };
+  const step = window.pstep; window.pstep = function (G, I, dt) { if (!G.spar) return step(G, I, dt); const her = G.units.find(u => u.team), me = G.me; G.max ??= her.hp;
+    const y = G.yield; if (y?.done) { her.stun = .3; her.act = null; her.down = false; step(G, I, dt); G.over = 'won'; return; } if (y) { her.stun = .3; her.act = null; her.burn = 0; her.guarding = false; }
+    step(G, I, dt); if (G.over && !y) return;
+    if (!y) { if (her.hp < G.max * .3) { her.hp = Math.max(her.hp, G.max * .14); her.down = false; if (G.over) G.over = null; G.yield = { t: 0, hp: her.hp, hit: 0 }; G.shots.length = 0; for (const k of ['floor', 'flows', 'rolls']) if (G[k]) G[k].length = 0; say('Maren puts her hands up. "All right. Enough."'); } return; }
+    y.t += dt; if (y.t < .9) { her.hp = Math.max(her.hp, y.hp); her.down = false; G.over = null; return; }
+    if (!y.hit && her.hp < y.hp - .5) { y.hit = 1; y.end = y.t + 1; } her.hp = Math.max(her.hp, G.max * .04); her.down = false;
+    if (y.hit ? y.t > y.end : y.t > 4.5) { say(''); y.done = 1; G.over = 'won'; G.overT = 0; G.slow = 1; } else G.over = null; };
+  const settle = (C, k) => { const [d, t] = AFTER[k]; C.fam.maren = Math.max(0, Math.min(100, C.fam.maren + d)); C.flags.spar = { k, t, n: C.night }; say(''); box?.remove(); box = null; window.HQUI.back(); };
+  async function fight(C) { const L = window.PITLIVE, el = C.boss?.el || C.roll.el;
+    await L.open({ me: { el, hp: L.HP0[el], dmg: 1, quick: 1, call: C.boss?.call || 'Chief', who: 'boss-' + el }, foes: [FOE[hers(C)]], tough: 1,
+      done: win => { const y = L.G?.yield; settle(C, !win ? 'lost' : (y?.hit ? 'hit' : 'stop') + (hard(C) ? '-hard' : '-soft')); } });
+    const G = L.G, her = G.units.find(u => u.team); G.spar = 1; G.max = her.hp; her.call = 'Maren'; her.F = { ...her.F, tip: 'She wants to see how you fight.' };
+    const q = s => document.querySelector('#pit ' + s); if (q('.r b')) q('.r b').textContent = 'Maren'; const h = q('h1'); if (h) { h.textContent = 'Maren, in the family gym'; let p = h.nextElementSibling; while (p && p.tagName === 'P') { const nx = p.nextElementSibling; p.remove(); p = nx; } h.insertAdjacentHTML('afterend', '<p>She has her hands wrapped already. "Show me what you learned."</p>'); } }
+  const card = C => { if (!fire(C) || !C.boss || !C.seen.includes('g_m1')) return ''; const r = C.flags.spar; if (r) return `<div class="desk" id="sparred"><h2>After the fight</h2><p>${r.t}</p></div>`;
+    return `<div class="desk" id="spar"><h2>Maren is waiting in the gym</h2><p>Your family had one rule: no mercy. She wants to see how you fight.</p><p><b>Grandfather:</b> "Crush your enemy totally. If her hands go up, that is your moment. Not hers."</p><p><b>Your father:</b> "When you surround an army, leave an outlet free. She is not an army. Leave her one anyway."</p><details><summary>What the books say, before you go in</summary>${BOOKS.map(([n, t]) => `<p class="s"><b>${n}.</b> ${t}</p>`).join('')}</details><button class="go" data-spar="1">Step on the mat</button></div>`; };
+  // Teo quotes Cal Newport and skips the slow part. That gap is him.
+  const TEO = [['Get good, then love it', 'Liking the work usually comes after you are good at it, not before.'], ['Train the weak part', 'Practise what you are bad at, on purpose, and have someone tell you how it went.'], ['Skill buys the say-so', 'When few people can do what you do, you get to pick the fights and the price.']];
+  const teo = C => !fire(C) || !C.boss || !C.seen.includes('g_m1') ? '' : `<div class="desk" id="teo"><h2>Teo, on getting a name</h2><p>"You want people betting on this family again? Man wrote a whole book. Be so good they can't ignore you. I go straight to the part where they can't ignore you. Drums, a nickname, a grudge. Good can catch up. I had a boy with all three and no left hand. Cost me a car. We don't talk about the car."</p><details><summary>What the book actually says</summary>${TEO.map(([n, t]) => `<p class="s"><b>${n}.</b> ${t}</p>`).join('')}<p class="s">From So Good They Can't Ignore You, by Cal Newport, in our words.</p></details></div>`;
+  const put = () => { const C = window.HQUI?.C, root = document.querySelector('#hqin'); if (!C || !root || root.querySelector('#teo,#spar,#sparred')) return; const at = [...root.querySelectorAll('p')].find(p => p.textContent.startsWith('One contract per night')); if (!at) return; const r = C.flags.spar, html = (!r || r.n === C.night ? card(C) : '') + teo(C); if (html) at.insertAdjacentHTML('beforebegin', html); };
+  new MutationObserver(put).observe(document.querySelector('#hqin') || document.body, { childList: true, subtree: true });
+  window.SPAR = { card, fight, teo };
+  addEventListener('click', e => { const b = e.target.closest?.('[data-spar]'); if (!b) return; e.stopPropagation(); fight(window.HQUI.C); }, true);
+  // much later, it comes back
+  STORY.scenes.push({ id: 'g_after', n: 10, to: 12, when: C => fire(C) && !!C.flags.spar && C.flags.spar.k !== 'lost', place: 'Low Tide, the back stairs', lines: [['maren', 'The son wants to meet. I keep thinking about the gym.'], ['maren', '{memory}'], ['you', 'You do not have an answer for her yet.']] });
+  const sc = Campaign.prototype.scene; Campaign.prototype.scene = function (id) { const s = sc.call(this, id); if (id !== 'g_after') return s; const k = this.flags.spar?.k || 'stop-soft', m = k.startsWith('stop') ? 'You stopped when my hands went up. Will you stop for him?' : 'You did not stop when my hands went up. Are you going to stop for him?'; return { ...s, lines: s.lines.map(([w, t]) => [w, t.replace('{memory}', m)]) }; }; }
