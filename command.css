@@ -61,3 +61,54 @@
  #play #calls button{min-height:31px}
  #play #panel #breath{font-size:11px}
 }
+#panel #desk #dockOpenings{float:right;background:#1c434a;color:#8bffe2;border-color:#307d74;font:700 13px system-ui;min-height:32px;padding:0 9px;margin:0 0 3px 8px}
+#dockDialog{background:linear-gradient(120deg,#11243a,#091422);box-shadow:0 24px 92px #000a;color:#eaf4ff;border:1px solid #3a526e;padding:clamp(14px,2.4vw,32px);width:min(1040px,96vw);max-height:95dvh;border-radius:16px;overscroll-behavior:contain}
+#dockDialog[open]{display:grid;grid-template-columns:1.46fr 1fr;gap:18px 26px;grid-template-areas:"intro intro" "map choices" "foot foot"}
+#dockDialog::backdrop{background:#030914db;backdrop-filter:blur(5px)}
+.ddIntro{grid-area:intro}
+.ddIntro small,.ddChoices small{font:700 11px/1.5 monospace;color:#68efcf;letter-spacing:1.5px;text-transform:uppercase}
+.ddIntro h2{margin:3px 0 6px;font-size:clamp(28px,4vw,46px);letter-spacing:-.03em}
+.ddIntro p,.ddFoot p,.ddReview p{color:#b2c9df;font:500 15px/1.45 system-ui}
+.ddMap{grid-area:map;align-self:center}
+.ddMap canvas{display:block;width:100%;height:auto;border:1px solid #46617e;border-radius:8px;background:#091421}
+.ddKey{display:flex;justify-content:space-around;gap:3px;font:bold 13px system-ui;padding:10px 0 0}
+.ddChoices{grid-area:choices;display:grid;gap:10px}
+.ddChoices button{display:flex;flex-direction:column;justify-content:center;text-align:left;gap:5px;background:#12243a;border:1px solid #374863;padding:14px 16px;white-space:normal}
+.ddChoices button[aria-pressed=true]{border-color:#5af3d0;background:#103639;box-shadow:inset 4px 0 #5af3d0}
+.ddChoices button:hover{border-color:#75dbcb}
+.ddChoices b{font:700 21px/1.12 system-ui}
+.ddChoices span{font:400 14px/1.45 system-ui;color:#ccdaea}
+.ddFoot{grid-area:foot;border-top:1px solid #374863;padding-top:14px;display:flex;gap:12px;align-items:center}
+.ddFoot p{flex:1;font-size:14px}
+.ddFoot button,#deskReport .ddSeek button{font:700 15px system-ui;padding:10px 18px;background:#203552;min-height:44px}
+.ddFoot .go{background:#52ebc9;color:#071624}
+#deskReport .ddMap,#deskReport .ddReview{display:block}
+.ddReview{margin:4px 0 15px}
+.ddReview header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:18px}
+.ddReview .ddSeek{margin:12px 0}
+.ddSeek input{flex:1;accent-color:#62edc6}
+.ddReview p{font-size:13px}
+@media(max-width:730px),(max-height:545px){
+ #dockDialog[open]{gap:10px;padding:14px}
+ .ddIntro h2{font-size:25px;margin:2px 0}
+ .ddIntro p,.ddFoot p,.ddChoices span{font-size:12px}
+ .ddChoices button{padding:8px 10px;gap:2px;min-height:40px}
+ .ddChoices b{font-size:16px}
+ .ddChoices button[aria-pressed=false] span{display:none}
+ .ddChoices{gap:6px}
+ .ddKey{font-size:11px;padding-top:5px}
+ .ddFoot{gap:6px;padding-top:6px}
+ .ddFoot button{font-size:13px;padding:7px 11px}
+}
+@media(max-width:610px){
+ #dockDialog[open]{grid-template-columns:1fr;grid-template-areas:"intro" "map" "choices" "foot"}
+ .ddFoot{flex-wrap:wrap}.ddFoot p{flex-basis:100%}.ddFoot button{flex:1}
+}
+@media(min-width:611px) and (max-height:545px){
+ #dockDialog[open]{grid-template-columns:1fr 1.25fr;grid-template-areas:"map intro" "map choices" "foot foot";width:min(96vw,242dvh)}
+ .ddIntro>small,.ddChoices small{display:none}
+ .ddMap{max-width:84dvh;justify-self:center}
+ .ddChoices button{min-height:31px;padding:6px 10px}
+ .ddFoot button{min-height:34px}
+ .ddIntro h2{font-size:21px}
+}

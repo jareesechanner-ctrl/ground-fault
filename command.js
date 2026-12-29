@@ -16,6 +16,7 @@ const CommandDesk = (() => {
   }
   function tick(G) {
     if (!active(G)) return;
+    DockPlans.record(G);
     const s = state(G);
     const add = msg => s.events.push([clock(G.time),msg]);
     if (!s.first && hostile(G).some(f => f.seen > .5)) { s.first = true; add('First visual contact'); }
@@ -54,6 +55,10 @@ const CommandDesk = (() => {
   }
   let current;
   desk.innerHTML = '<button class="deskExpand" type="button" aria-expanded="false">Plan</button><header><span></span><time></time></header><strong></strong><div class="deskRows"></div><div class="deskCodes"></div><label><input type="checkbox"> Pause when a group is ready</label>';
+  const routesButton = document.createElement('button');
+  routesButton.id='dockOpenings';
+  routesButton.textContent='Openings';
+  desk.prepend(routesButton);
   const stop=desk.querySelector('input'),rows=desk.querySelector('.deskRows'),codes=desk.querySelector('.deskCodes');
   const expand = desk.querySelector('.deskExpand');
   function toggle(open) {
@@ -69,6 +74,7 @@ const CommandDesk = (() => {
   desk.addEventListener('keydown',e=>e.stopPropagation());
   function draw(G,sel,playing) {
     desk.hidden=!active(G);
+    routesButton.hidden=!DockPlans.eligible(G)||!!G.time||playing||mine(G).length!==4;
     if (desk.hidden) return;
     if (current!==G || (playing && desk.classList.contains('expanded'))) toggle(false);
     current=G;
@@ -101,8 +107,9 @@ const CommandDesk = (() => {
   function report(G) {
     const log=G.desk?.events;
     reportBox.hidden=!log?.length;
-    if(reportBox.hidden)return;
     reportBox.replaceChildren();
+    DockPlans.replay(G,reportBox);
+    if(!log?.length)return;
     for(const [at,entry] of [...log,[clock(G.time),G.extracted?'Squad extracted':G.over==='won'?'Objective complete':'Mission ended']]){
       const row=document.createElement('div'),time=document.createElement('time');
       time.textContent=at;row.append(time,entry);reportBox.append(row);

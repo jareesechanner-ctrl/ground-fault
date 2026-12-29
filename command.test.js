@@ -64,5 +64,23 @@
     callCode(G,'A');run(G,12);
     check(o.bCd>0&&other.bCd>0&&!o.orders.length&&!other.orders.length,'Both partners cast together');
   }
+  for(let i=0;i<3;i++){
+    const G=fixture(),orders=DockPlans.draft(G,i);
+    check(orders?.length===4 && G.ops.every(o=>!o.orders.length),'Preview preserves queues '+i);
+    G.ops.forEach((o,j)=>o.orders=orders[j]);
+    run(G,420);
+    check(G.ops.every(o=>o.orders[0]?.k==='hold') && callCode(G,'A')===4,'All four stage on A '+i);
+    run(G,90);
+    const [west,wall,east]=[7,19,29].map(x=>at(G,x,24));
+    check([!west.door&&!east.door,!wall.wall&&west.door&&east.door,east.door&&east.open&&!west.open][i],'Entry executed '+i);
+  }
+  {
+    const G=fixture();
+    G.ops.forEach(o=>o.chi=0);
+    check(!DockPlans.draft(G,1),'Breach needs a canister');
+    DockPlans.record(G);G.time=.1;DockPlans.record(G);
+    G.over='won';DockPlans.record(G);G.time=1;DockPlans.record(G);
+    check(G.dockTrack.samples.length===2 && G.dockTrack.samples[1].time===.1,'Replay ends on terminal frame');
+  }
   return results;
 })()
