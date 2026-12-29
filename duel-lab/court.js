@@ -166,16 +166,9 @@ function court(canvas,hud){
     }
    }
    if(o.guard||o.parry)arc(o,.86,-1.05,1.05,o.parry?5:3,o.parry?'#fff':col);
-   const [u,v]=proj(p.active.x,p.active.z,p.active.y);
-   if(o.action||o.parry)glow(u,v,(o.action?.heavy?.38:.16)*scale,col);
-   if(o.action?.heavy&&o.action.age<o.action.wind){
-    const k=o.action.age/o.action.wind;
-    for(let j=0;j<10;j++){
-     const h=o.h+j*2.4+k*4,r=.46+.47*(1-k);
-     glow(...proj(o.x+Math.cos(h)*r,o.z+Math.sin(h)*r,.3+k*.7),scale*(.045+.08*k),col)
-    }
-   }
-   if(o.action&&o.action.age<o.action.wind)arc(o,1.055,-1.04,-1.04+2.08*o.action.age/o.action.wind,2.5,'#ffdb8a');
+   const energy=o.action?(o.action.heavy?1:.54)*Math.min(1,p.coil+p.snap*1.6):o.parry?.72:0;
+   channel(ctx,p,proj,scale,col,t,energy);
+   if(o.action?.kick&&p.snap>.15)glow(...proj(p.active.x,p.active.z,p.active.y),scale*.21*p.snap,col);
    const [ix,iy]=proj(o.x,o.z-1.04,1);
    ctx.font='bold 11px monospace';ctx.fillStyle='#07101ddd';
    const title=debug?o.phase+' '+(o.action?.age??o.stun)+' · '+Math.hypot(o.vx,o.vz).toFixed(1)+' m/s':o.open?'OPEN':o.parry?'REDIRECT':o.action?o.action.name.toUpperCase():o.id===0?'P1':G.mode===0?'CPU':'P2';

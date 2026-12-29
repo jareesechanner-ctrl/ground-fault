@@ -140,7 +140,7 @@ function body(el){
       }
       const p=pose.boots[j];feet[j].position.set(p.x,.017,p.z)
     }
-    root.scale.y=u.hp?1:.15
+    root.scale.y=u.hp?1:.15;return pose
   }}
 }
 const hud=$('#hud'),ctx=hud.getContext('2d'),stage=$('#stage');
@@ -173,10 +173,11 @@ function draw(){
  obstacles.forEach((m,i)=>{const w=f.walls[i];m.visible=!!w;if(w){m.scale.set(w.w,w.end===Infinity?1:1.18,w.h);m.position.set(w.x,0,w.y)}});
  for(const m of shadows)m.visible=false;
  for(const m of models)if(m)m.root.visible=false;
+ const poses=[];
  for(const u of f.units){
    const shadow=shadows[u.id];shadow.visible=true;shadow.position.set(u.x+.08,.015,u.y-.07);
    const i=Object.keys(tint).indexOf(u.el)*2+u.side;
-   const model=models[i]??=body(u.el);model.root.visible=true;model.animate(u,t)
+   const model=models[i]??=body(u.el);model.root.visible=true;poses[u.id]=model.animate(u,t)
  }
  gl.render(world,camera);ctx.clearRect(0,0,W,H);
  if(f.point)arc(f.point,.35,0,pi*2,team[0],3);
@@ -195,11 +196,8 @@ function draw(){
    g.addColorStop(0,'#ffffff');g.addColorStop(.22,c);g.addColorStop(1,c+'00');
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,pi*2);ctx.fill()
  }
- for(const u of f.units)if(u.hp&&u.form){
-   const n=u.sign;
-   const [x,y]=xy(u.x+Math.cos(u.h+n*pi/2)*.54,u.y+Math.sin(u.h+n*pi/2)*.54,n?1.18:1.85);
-   light(x,y,px*(.43+.1*Math.sin(t*21)),tint[u.el]);
-   arc(u,.87,u.h-1.2,u.h-1.2+2.4*(t-u.start)/(u.until-u.start),tint[u.el],4)
+ for(const u of f.units)if(u.hp){
+   const p=poses[u.id];channel(ctx,p,xy,px,tint[u.el],cursor,(u.form?1:.49)*Math.min(1,p.coil+p.snap))
  }
  for(const q of f.shots){
    const c=tint[q.el],h=q.h;

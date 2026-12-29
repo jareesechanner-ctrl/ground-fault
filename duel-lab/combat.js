@@ -6,6 +6,8 @@ const yaw=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 function match(mode=0,types=[0,1],seed=421){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const makeRig=typeof module==='undefined'?puppet:require('./movement.js');
+ const rigs=[makeRig(),makeRig()];
  const flow=new Currents(),units=types.map((el,id)=>({
   id,el,x:id?2.05:-2.05,z:id?-.48:.48,h:id?Math.PI-.23:-.23,vx:0,vz:0,dx:0,dz:0,
   hp:100,st:100,tether:0,reap:0,turn:1,action:null,open:0,stun:0,guard:0,dash:0,lock:0,
@@ -13,6 +15,7 @@ function match(mode=0,types=[0,1],seed=421){
   scorch:0,impact:0
  }));
  const shots=[],fx=[],G={units,flow,shots,fx,t:0,stop:0,trauma:0,msg:'',expires:0,result:'',step,order,mode};
+ G.poses=units.map((o,i)=>rigs[i].update(o,0));
  function event(text){G.msg=text;G.expires=G.t+52}
  function flash(x,z,el,kind='hit'){
    fx.push({x,z,el,kind,t:G.t});if(fx.length>36)fx.shift()
@@ -82,7 +85,8 @@ function match(mode=0,types=[0,1],seed=421){
   const name=heavy?Arts[o.el]:{elbow:'Rising elbow',sweep:'Low sweep',side:'Side kick',reap:'Hip throw'}[kind];
   const wind=heavy?[21,24,23,29][o.el]:grab?17:kind==='elbow'?10:kind==='sweep'?14:18;
   const kick=['wheel','spin','stomp','sweep','side'].includes(kind);
-  o.turn*=-1;
+  const cross=-Math.sin(o.h)*o.vx+Math.cos(o.h)*o.vz;
+  o.turn=Math.abs(cross)>.52?Math.sign(cross):-o.turn;
   o.action={heavy,age:0,wind,end:wind+(heavy?23:grab?26:17),h:o.h,drive,kick,kind,name,hand:o.turn,hit:false}
  }
  function impact(o,v,a,q=null){
@@ -200,10 +204,6 @@ function match(mode=0,types=[0,1],seed=421){
    if(Math.hypot(u,w)>1.2){o.vx+=u*.049;o.vz+=w*.049}
   }
   if(!a&&!o.stun)o.h+=cap(delta(yaw(o,v),o.h),-.19,.19);
-  if(a?.heavy&&a.age<a.wind&&a.age%2===0){
-   const h=a.h+a.hand*(a.age/a.wind-1)*2.7;
-   flow.splash(o.x+Math.cos(h)*.79,o.z+Math.sin(h)*.79,-Math.sin(h),Math.cos(h),o.el,.36,.42)
-  }
   if(a&&a.age===a.wind-3){o.vx+=Math.cos(a.h)*3.4;o.vz+=Math.sin(a.h)*3.4}
   o.x+=o.vx/60;o.z+=o.vz/60;
   if(len>.01&&!a&&!o.stun&&!o.dash)o.st=Math.max(0,o.st-.052*Math.min(1,len));
@@ -238,6 +238,19 @@ function match(mode=0,types=[0,1],seed=421){
    }
   }
   travel();
+  // Feed the floor field from the actual two hand positions and normals.
+  for(const o of units){
+   const prev=G.poses[o.id],pose=rigs[o.id].update(o,G.t);
+   G.poses[o.id]=pose;
+   if(o.action&&o.action.age<=o.action.wind+2){
+    for(let i=0;i<2;i++){
+     const {centre:c,normal:n}=pose.palms[i],p=prev.palms[i].centre;
+     const push=o.action.heavy?1:.48;
+     flow.splash(c.x,c.z,cap((c.x-p.x)*4+n.x*pose.snap,-1.8,1.8),
+       cap((c.z-p.z)*4+n.z*pose.snap,-1.8,1.8),o.el,push*(.12+.21*pose.snap),.36)
+    }
+   }
+  }
   if(G.t%2===0)flow.step();
   for(const o of units){
    const a=o.action;

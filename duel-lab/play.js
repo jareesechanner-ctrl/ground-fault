@@ -3,11 +3,11 @@ const $=q=>document.querySelector(q),stage=court($('#world'),$('#ink'));
 const keys=new Set(),bindings={KeyJ:'throw',KeyK:'counter',KeyU:'light',KeyI:'heavy',KeyE:'feint',KeyO:'feint',Space:'dash'};
 const two={Digit1:'throw',Digit2:'counter',Digit4:'light',Digit5:'heavy',Digit6:'feint',ShiftRight:'dash',ShiftLeft:'dash'};
 const touch=[0,0],stick=$('#stick');
-let G,rig,poses,run=false,debug=false,speed=1,acc=0,last=0,drawn=0,frames=0,clock=0,measured=0,seed=415;
+let G,run=false,debug=false,speed=1,acc=0,last=0,drawn=0,frames=0,clock=0,measured=0,seed=415;
 const palette=['#47c5ff','#ff7957','#65ffd5','#ffc14d'];
 function write(q,value){const node=$(q);if(node.textContent!==String(value))node.textContent=value}
 function project(){
- stage.draw(G,poses,debug);
+ stage.draw(G,G.poses,debug);
  for(const o of G.units){
   $('#hp'+o.id).style.width=o.hp+'%';$('#st'+o.id).style.width=o.st+'%';
   write('#stat'+o.id,(o.id===0?'P1':G.mode===0?'CPU':'P2')+'  '+o.hp);
@@ -21,7 +21,7 @@ function project(){
 }
 function reset(start=false){
  G=match($('#players').selectedIndex,[$('#first'),$('#second')].map(n=>Forms.indexOf(n.value)),seed);
- rig=[puppet(),puppet()];poses=G.units.map((o,j)=>rig[j].update(o,0));run=start;acc=0;clear();
+ run=start;acc=0;clear();
  for(const o of G.units){
   const node=$('#p'+o.id);node.style.setProperty('--c',palette[o.el]);
   node.innerHTML='<b style="color:var(--c)">'+Forms[o.el]+'</b><span id="stat'+o.id+'"></span><div class="meter"><i id="hp'+o.id+'"></i></div><div class="meter"><i id="st'+o.id+'"></i></div>'
@@ -79,7 +79,7 @@ function fixed(){
  const [a,b]=G.units;
  if(G.mode!==2){a.dx=touch[0]+keys.has('KeyD')-keys.has('KeyA');a.dz=touch[1]+keys.has('KeyS')-keys.has('KeyW')}
  if(G.mode===1){b.dx=keys.has('ArrowRight')-keys.has('ArrowLeft');b.dz=keys.has('ArrowDown')-keys.has('ArrowUp')}
- G.step();poses=G.units.map((o,i)=>rig[i].update(o,G.t));if(G.result)run=false
+ G.step();if(G.result)run=false
 }
 const interval=1000/60;
 let simTime=0,paintTime=0;

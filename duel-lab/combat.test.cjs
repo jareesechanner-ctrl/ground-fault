@@ -78,3 +78,21 @@ for(let i=0;i<4;i++){
  g.order(0,'throw');ticks(g,17);assert.equal(g.msg,'Hip throw');
  console.log('Opening water pull into hip throw passed')
 }
+for(const hand of [-1,1])for(const kind of ['wave','wheel','spin']){
+ const o={x:0,z:0,h:0,el:kind==='spin'?2:0,vx:0,vz:0},rig=puppet(),idle=rig.update(o,0);
+ assert.ok(idle.base.y<.6&&idle.boots[0].distanceTo(idle.boots[1])>1);
+ assert.ok(idle.hands[0].x>.75&&idle.hands[1].y<idle.spine.y-.25);
+ const paths=[[],[]];
+ for(let age=1;age<=44;age++){
+  o.action={age,wind:24,end:47,hand,kind,kick:kind!=='wave'};
+  const p=rig.update(o,age);
+  if(age===21){
+   assert.ok(Math.abs(p.twist*180/Math.PI-hand*75)<.01);
+   assert.ok(p.trails.every(t=>t.length));
+  }
+  if(age===24&&kind==='wave')assert.ok(p.palms.every(v=>v.centre.x>.95&&v.normal.x>.9));
+  if(age>=16&&age<=32)p.palms.forEach((v,i)=>paths[i].push(v.centre.z));
+ }
+ if(kind!=='wave')assert.ok(paths.every(a=>Math.max(...a)-Math.min(...a)>.4));
+}
+console.log('Open guard, two-handed thrust and mirrored sweeps passed')
