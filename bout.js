@@ -6,7 +6,7 @@ const BOUT = { off: ['ring', 'league', 'proving', 'pitcmd', 'onejob'], near: 2.3
 const BFOES = ['gale', 'ember', 'mason', 'rime'], bouts = G => !BOUT.off.includes(G.m?.id) && !BOUT.off.includes(G.m?.base) && !G.arena && !G.ffa && !G.pit;
 // a blade has no element: ordinary feet, longer arm
 const PLAINE = { spd: 4.2, dash: 2.7, dmg: 1, wind: .14, reach: 1.5, push: 1, hurt: 1 };
-const boutable = (u, f) => alive(f) && (f.aware >= 1 || f.state === 'fight') && (f.wpn || BFOES.includes(f.kind)) && !f.lockB && !f.sigw && !f.charge && !f.lun && !f.flur && !f.vault;
+const boutable = (u, f) => alive(f) && !(f.boutT > 0) && (f.aware >= 1 || f.state === 'fight') && (f.wpn || BFOES.includes(f.kind)) && !f.lockB && !f.sigw && !f.charge && !f.lun && !f.flur && !f.vault;
 const boutOp = (G, o) => alive(o) && !o.vault && o.react?.k !== 'drag' && !o.lockB && !(o.boutT > G.time);
 
 function boutHall(G) { const P = newPit({ me: { el: 'air', hp: 100 }, foes: [0], seed: 11 }); P.obs = []; P.units = []; P.w = G.w; P.h = G.h; P.bout = 1; P.lab = 'bout'; P.order = 'free'; P.map = new Map(); P.walls = ''; return P; }

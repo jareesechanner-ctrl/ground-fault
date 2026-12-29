@@ -1,4 +1,4 @@
-const CHANCE = new Set(['Reloading', 'Never saw it', 'Hit from behind', 'Parried', 'Head down']);
+const CHANCE = new Set(['Reloading', 'Never saw it', 'Hit from behind', 'Parried', 'Head down', 'Two on one', 'Bunched up', 'Not alone', 'Backing off']);
 // CLEAN. One clear shape for each element, drawn like a brush stroke, and nothing drawn on top of the person it hits.
 // fire is a ribbon that licks. water is a stream with a point of ice. stone is one solid piece. wind is thin crescents.
 { const LAY = { fire: ['#4a0d0a', '#ee3f12', '#ff9a1c', '#ffe867'], water: ['#0b2360', '#2470e6', '#66c6ff', '#eafaff'], earth: ['#2c1a08', '#a06a22', '#d9a24a', '#f8dca0'], air: ['#17564a', '#7fe3c0', '#d8fff0', '#ffffff'], steel: ['#141926', '#8391b0', '#ccd6ea', '#ffffff'] };

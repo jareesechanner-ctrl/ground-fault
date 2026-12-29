@@ -5,11 +5,12 @@ const ENGAGE = { see: 8.5, close: 2.9, square: 3.5, step: 4.2, min: 3, gap: 2.3,
 const engOn = G => bouts(G) && !(typeof soloOn === 'function' && soloOn(G) && !G.auto) && G.m?.id !== 'dock';
 const farHand = o => CLANF[o.cls]?.way === 'range' || o.id === 'plain';
 // who is walking up to whom. One rival to a person, so nobody is buried
+let closeTo = (G, f, o) => dist(f, o), closeCap = () => 1, closeNo = () => false; // rivals.js makes these cleverer
 function closers(G) { const T = team(G).filter(o => !o.vault), used = new Map(); for (const o of T) used.set(o, o.bout ? G.boutP.units.filter(q => q.team && pd(q, o.bout) < 3).length : 0);
-  const L = hostile(G).filter(f => !f.bout && boutable(null, f) && !(f.stun > 0) && !f.cov && !f.snipe && f.hp > f.max * ENGAGE.brave);
-  const ok = (f, o) => used.get(o) < 1 && dist(f, o) < ENGAGE.see && clear(G, f, o);
-  for (const f of L) if (f.clo && alive(f.clo) && ok(f, f.clo)) used.set(f.clo, 1); else f.clo = null;
-  for (const f of L) if (!f.clo) { const o = T.filter(o => ok(f, o)).sort((a, b) => dist(a, f) - dist(b, f))[0]; if (o) { f.clo = o; f.cloT = G.time; used.set(o, 1); } } }
+  const L = hostile(G).filter(f => !f.bout && boutable(null, f) && !(f.stun > 0) && !f.cov && !f.snipe && f.hp > f.max * ENGAGE.brave && !closeNo(G, f));
+  const ok = (f, o) => used.get(o) < closeCap(G, o) && dist(f, o) < ENGAGE.see && clear(G, f, o);
+  for (const f of L) if (f.clo && alive(f.clo) && ok(f, f.clo)) used.set(f.clo, used.get(f.clo) + 1); else f.clo = null;
+  for (const f of L) if (!f.clo) { const o = T.filter(o => ok(f, o)).sort((a, b) => closeTo(G, f, a) - closeTo(G, f, b))[0]; if (o) { f.clo = o; f.cloT = G.time; used.set(o, 1); } } }
 const stepFoeE = stepFoe; stepFoe = function (G, f, dt) { if (f.callIn > G.time && !f.clo && !f.bout && f.state === 'alert' && alive(f.callO) && !(f.stun > 0) && !(f.burn > 0) && !f.wind && engOn(G) && dist(f, f.callO) > 5) { f.last = { x: f.callO.x, y: f.callO.y }; f.t = 0; physics(G, f, dt); if (!alive(f)) return; if (!clear(G, f, f.callO)) { walk(G, f, f.last.x, f.last.y, 2.6, dt); turn(f, f.go ?? f.face, 7 * dt); return; } }
   const o = f.clo; if (!o || f.bout || !engOn(G)) return stepFoeE(G, f, dt);
   if (!alive(o) || !boutable(null, f) || f.stun > 0 || f.frozen > 0 || f.burn > 0 || f.cov || f.wind || f.melee || f.rep || f.pin > 0 || G.time - f.cloT < ENGAGE.start) return stepFoeE(G, f, dt);

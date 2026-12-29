@@ -41,6 +41,7 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `styles.js` | How each element fights on its own, jobs (hold, out, cover), and the Duel Lab's rules. Used by missions and the lab. The lab screen is in `pitview.js` |
 | `clans.js` | How each clan fights up close (`CLANF`), team follow-ups and the Relay order (`FOLLOW`), and how the clans are evened out (`FIT`) |
 | `engage.js` | What being engaged means in missions (`ENGAGE`): fight, break away, cover, then the order. Rivals who come to you, who gets called in, and what there is to bend nearby |
+| `rivals.js` | How rivals think in missions (`RMIND`): their clan's way of fighting, regrouping, getting a hurt friend out, two on one, and named rivals who learn whoever keeps going at them. `RMIND.from` says how sharp a crew must be for each. `RMIND.on = false` turns it all off |
 | `forms.js` | How each element bends and moves up close, posed by hand: water from Tai Chi, earth from Hung Gar, fire from Northern Shaolin, air from Baguazhang. `where` decides if it shows only in the Duel Lab or everywhere. M turns it off in the lab. Only looks |
 | `elements.js` | What a bend looks like, in the lab, the pit and missions: one solid shape that gathers in the hands, leaves on the push and is gone in about a quarter second, with only a flat mark left on the floor. `ELEM.on = false` brings the old shapes back. Only looks |
 | `cinema.js` | The Cinematic mission camera (Z): low and side on, stays with one fight, lifts and widens when you pause to plan |
