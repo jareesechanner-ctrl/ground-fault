@@ -168,7 +168,7 @@ function court(canvas,hud){
    if(o.guard||o.parry)arc(o,.86,-1.05,1.05,o.parry?5:3,o.parry?'#fff':col);
    const energy=o.action?(o.action.heavy?1:.54)*Math.min(1,p.coil+p.snap*1.6):o.parry?.72:0;
    channel(ctx,p,proj,scale,col,t,energy);
-   if(o.action?.kick&&p.snap>.15)glow(...proj(p.active.x,p.active.z,p.active.y),scale*.21*p.snap,col);
+   if(o.action?.kick&&p.extension>.15)glow(...proj(p.active.x,p.active.z,p.active.y),scale*.21*p.extension,col);
    const [ix,iy]=proj(o.x,o.z-1.04,1);
    ctx.font='bold 11px monospace';ctx.fillStyle='#07101ddd';
    const title=debug?o.phase+' '+(o.action?.age??o.stun)+' · '+Math.hypot(o.vx,o.vz).toFixed(1)+' m/s':o.open?'OPEN':o.parry?'REDIRECT':o.action?o.action.name.toUpperCase():o.id===0?'P1':G.mode===0?'CPU':'P2';
@@ -201,6 +201,11 @@ function court(canvas,hud){
   for(const e of G.fx){
    const age=(t-e.t)/25,[x,y]=proj(e.x,e.z,1),col=e.kind==='parry'?'#fff8ce':colors[e.el];
    ctx.globalAlpha=(1-age)**2;
+   if(e.kind==='foot'){
+    arc(e,.15+e.r*Math.sqrt(age)*1.18,-pi,pi,Math.max(1,scale*.043*(1-age)),col);
+    arc(e,.11+e.r*Math.sqrt(age),-pi,pi,1,'#f4ffff');
+    continue
+   }
    if(e.kind==='ribbon'){
     for(let j=0;j<3;j++)arc(e,e.r*(.6+age*.82+j*.1),-e.sweep,e.sweep,Math.max(1,scale*(.094-.025*j)),j===2?'#ffffff':col);
     continue

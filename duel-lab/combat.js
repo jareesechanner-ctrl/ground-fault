@@ -68,8 +68,15 @@ function match(mode=0,types=[0,1],seed=421){
   if(k==='dash'&&o.st>=15){
    const h=Math.hypot(o.dx,o.dz)>.1?Math.atan2(o.dz,o.dx):o.h+Math.PI*.5;
    const speed=[7.3,8.3,9.6,6.4][o.el];
-   // A lateral evasion bows away first, then cuts back toward the opponent.
-   o.pivot={h,speed,arc:Math.sin(h-o.h)*.48};o.dash=12;o.st-=o.el===2?11:15;o.lock=16;
+   // Resolve the input once into distance along the opponent's radius and tangent.
+   const bearing=yaw(o,v),side=Math.sin(h-bearing),inward=Math.cos(h-bearing);
+   const length=speed*.2,sign=Math.abs(side)>.1?Math.sign(side):o.turn;
+   const wide=inward<-.4||Math.abs(side)*length/distance(o,v)>1.04;
+   const r=distance(o,v),radius=Math.max(.94,r-length*inward);
+   const aim=bearing-length*side/((r+radius)*.5);
+   const end={x:cap(v.x-radius*Math.cos(aim),-6,6),z:cap(v.z-radius*Math.sin(aim),-4.75,4.75),h:aim};
+   o.pivot={h,sign,wide,inward,side,length,progress:0,end};
+   o.dash=12;o.st-=o.el===2?11:15;o.lock=16;
    flash(o.x,o.z,o.el,'dash');return
   }
   if(k==='feint'||o.lock)return;
@@ -144,11 +151,11 @@ function match(mode=0,types=[0,1],seed=421){
   }
   const wide=kind==='spin'||kind==='wheel'||kind==='sweep';
   const sweep=kind==='spin'?Math.PI:wide?1.42:.64;
-  for(let i=-6;i<=6;i++){
+  if(!a.kick)for(let i=-6;i<=6;i++){
     const r=h+sweep*i/6,c=Math.cos(r),s=Math.sin(r);
     flow.splash(o.x+c*.84,o.z+s*.84,c*1.45-s*.85,s*1.45+c*.85,o.el,heavy?.6:.18,.47)
   }
-  fx.push({x:o.x,z:o.z,h,sweep,el:o.el,t:G.t,kind:'ribbon',r:reach*.84});
+  if(!a.kick)fx.push({x:o.x,z:o.z,h,sweep,el:o.el,t:G.t,kind:'ribbon',r:reach*.84});
   if(hit&&!v.dash){a.hit=true;impact(o,v,a)}
   else if(heavy){
    shots.push({x,z,h,owner:o.id,el:o.el,life:[53,42,39,54][o.el],speed:[6.5,8.1,9.4,5.7][o.el]+drive*2.3,power:1+drive*.43,
@@ -200,10 +207,18 @@ function match(mode=0,types=[0,1],seed=421){
   const len=Math.hypot(o.dx,o.dz),speed=(o.el===2?3.42:o.el===3?2.86:3.12)*(1-density*.24)*(o.st<10?.56:1);
   const run=speed*(o.stun||o.parry?0:a?.11:o.guard?.4:1)/Math.max(1,len);
   if(o.dash&&o.pivot){
-   const {h,speed,arc}=o.pivot,q=(12-o.dash)/11;
-   const theta=h+arc*Math.cos(Math.PI*q);
-   const stride=speed*(.66+.68*Math.sin(Math.PI*q)**2+.1*arc*arc);
-   o.vx=Math.cos(theta)*stride;o.vz=Math.sin(theta)*stride
+   const p=o.pivot,q=(13-o.dash)/12;
+   // Two ticks to load, then a quick push and a long braking tail.
+   const u=cap((q-.14)/.86,0,1),progress=1-(1-u)**3*(1+3*u);
+   const step=(progress-p.progress)*p.length;
+   const r=Math.max(.001,distance(o,v)),bearing=yaw(o,v);
+   const radius=Math.max(.94,r-step*p.inward);
+   const bow=p.inward<-.4?p.sign*.16*(Math.sin(Math.PI*progress)-Math.sin(Math.PI*p.progress)):0;
+   const angle=bearing-(step*p.side+bow)/((r+radius)*.5);
+   // Increment from the live bearing so a moving enemy cannot tow the player.
+   o.vx=(v.x-Math.cos(angle)*radius-o.x)*60;
+   o.vz=(v.z-Math.sin(angle)*radius-o.z)*60;
+   p.progress=progress;
   }
   if(!o.dash){
    const response=o.stun?.14:len?.19:.25;
@@ -211,7 +226,7 @@ function match(mode=0,types=[0,1],seed=421){
    if(Math.hypot(u,w)>1.2){o.vx+=u*.049;o.vz+=w*.049}
   }
   if(!a&&!o.stun)o.h+=cap(delta(yaw(o,v),o.h),-.19,.19);
-  if(a&&a.age===a.wind-3){o.vx+=Math.cos(a.h)*3.4;o.vz+=Math.sin(a.h)*3.4}
+  if(a&&!a.kick&&a.age===a.wind-3){o.vx+=Math.cos(a.h)*3.4;o.vz+=Math.sin(a.h)*3.4}
   o.x+=o.vx/60;o.z+=o.vz/60;
   if(len>.01&&!a&&!o.stun&&!o.dash)o.st=Math.max(0,o.st-.052*Math.min(1,len));
   if(!a&&!o.dash&&!o.stun&&!o.open&&!o.guard&&len<.01)o.st=Math.min(100,o.st+.39);
@@ -248,6 +263,24 @@ function match(mode=0,types=[0,1],seed=421){
   for(const o of units){
    const prev=G.poses[o.id],pose=rigs[o.id].update(o,G.t);
    G.poses[o.id]=pose;
+   const a=o.action;
+   if(a?.kick){
+    const j=a.hand>0?1:0,b=pose.boots[j],last=prev.boots[j];
+    if(pose.extension>.04){
+     const dx=b.x-last.x,dz=b.z-last.z;
+     for(let n=1;n<=3;n++)flow.splash(last.x+dx*n/3,last.z+dz*n/3,
+       cap(dx*3,-2,2),cap(dz*3,-2,2),o.el,.12,.28)
+    }
+    // Release at contact and send a softer ripple from the actual landing.
+    if(a.age===a.wind||a.age===a.end-2){
+     const power=a.age===a.wind?(a.heavy?1.3:1):.48;
+     for(let n=0;n<16;n++){
+      const theta=n*Math.PI/8,x=Math.cos(theta),z=Math.sin(theta);
+      flow.splash(b.x+x*.28,b.z+z*.28,x*power*1.5,z*power*1.5,o.el,.23*power,.24)
+     }
+     fx.push({kind:'foot',x:b.x,z:b.z,h:0,el:o.el,t:G.t,r:power})
+    }
+   }
    if(o.action&&o.action.age<=o.action.wind+2){
     for(let i=0;i<2;i++){
      const {centre:c,normal:n}=pose.palms[i],p=prev.palms[i].centre;
@@ -260,7 +293,7 @@ function match(mode=0,types=[0,1],seed=421){
   if(G.t%2===0)flow.step();
   for(const o of units){
    const a=o.action;
-   o.phase=o.reap?'Fall':o.parry?'Redirect':o.stun?'Hit':o.dash?'Dash':o.guard?'Block':o.open?'Exposed':a?a.age<a.wind-3?'Load':a.age<=a.wind?'Snap':'Recover':Math.hypot(o.vx,o.vz)>.38?'Step':'Ready'
+   o.phase=o.reap?'Fall':o.parry?'Redirect':o.stun?'Hit':o.dash?(o.dash>=11?'Sink':o.dash<=2?'Plant':'Pivot'):o.guard?'Block':o.open?'Exposed':a?.kick?G.poses[o.id].kickPhase:a?a.age<a.wind-3?'Load':a.age<=a.wind?'Snap':'Recover':Math.hypot(o.vx,o.vz)>.38?'Step':'Ready'
   }
   if(!p.hp||!r.hp||G.t>=3600)G.result=p.hp===r.hp?'Draw':(p.hp>r.hp?'P1':mode===0?'CPU':'P2')+' wins'
  }

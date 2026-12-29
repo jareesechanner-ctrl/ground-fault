@@ -20,13 +20,13 @@ function puppet(){
   return q.x+=q.v
  }
  const history=[];
- let gait=0,evade=0,evadeSign=1,wasDashing=false;
+ let gait=0,evade=0,evadeSign=1,wasDashing=false,wide=false,evadeHeading=0,kickLock=null,evadeFeet=null;
  function update(o,t,hz=60){
   if(time===t)return points;
   const reset=time<0||time>t||t-time>5;time=t;
   const speed=Math.hypot(o.vx,o.vz),f=vec(Math.cos(o.h),0,Math.sin(o.h)),s=vec(-f.z,0,f.x);
   const v=vec(o.vx,0,o.vz),acc=v.clone().sub(old);old.copy(v);
-  if(reset){channels.clear();history.length=0;gait=evade=0;wasDashing=false;step=0;pelvisAngle=o.h;feet.fill(null);tails.length=0;trails[0].length=trails[1].length=0;spring.setScalar(0);lean.setScalar(0);vel.setScalar(0);recoil.setScalar(0)}
+  if(reset){channels.clear();history.length=0;gait=evade=0;wasDashing=false;kickLock=null;evadeFeet=null;wide=false;step=0;pelvisAngle=o.h;feet.fill(null);tails.length=0;trails[0].length=trails[1].length=0;spring.setScalar(0);lean.setScalar(0);vel.setScalar(0);recoil.setScalar(0)}
   const a=o.action,kind=a?.kind,hand=a?.hand||1;
   const water=o.el===0,air=o.el===2,earth=o.el===3;
   const smooth=x=>{x=sat(x);return x*x*(3-2*x)};
@@ -35,10 +35,18 @@ function puppet(){
   gait+=Math.min(.53,speed*.125)*rate;
   const breathPhase=t*.047*rate+(o.id||0)*1.8;
   const breath=Math.sin(breathPhase),shift=Math.sin(breathPhase*.67),stride=Math.sin(gait)*pace;
-  if(o.dash&&!wasDashing){evade=1;evadeSign=Math.sign(side)||hand}
+  if(o.dash&&!wasDashing){
+   evade=1;evadeSign=o.pivot?.sign||Math.sign(side)||hand;
+   wide=o.pivot?.wide??(forward<-.4);
+   evadeHeading=o.pivot?.h??Math.atan2(o.vz,o.vx)
+  }
   wasDashing=!!o.dash;
-  const turn=evadeSign*Math.sin(Math.PI*evade);
-  evade=Math.max(0,evade-rate/14);
+  const q=1-evade,dip=smooth(q*8)*(1-smooth((q-.125)*4));
+  const plant=smooth((q-.38)*4)*(1-smooth((q-.72)/.28));
+  const turn=evadeSign*smooth(q/.43)*(1-smooth((q-.43)/.57));
+  const rotationAngle=turn*(wide?Math.PI:1.03);
+  const evadeDir=vec(Math.cos(evadeHeading),0,Math.sin(evadeHeading));
+  evade=Math.max(0,evade-rate/20);
   // The hips start releasing early enough to pass the impulse through the ribs,
   // elbow and wrist by contact. Compress the delay for a ten-tick elbow.
   const wind=a?.wind||24,lag=Math.min(4.25,wind*.23);
@@ -49,12 +57,18 @@ function puppet(){
   const drive=lead*(1-unwind)-(centre?.32:1)*unwind*(1-back);
   const torque=follow('root',hand*drive,.68,.18);
   const hipYaw=(earth?.035:.175)+Math.atan2(side,Math.abs(forward)+1.48)*.49;
-  const travel=o.h+hipYaw+.13*stride+.052*shift+turn*1.27;
+  const travel=o.h+hipYaw+.13*stride+.052*shift;
   if(reset)pelvisAngle=travel;
   pelvisAngle+=deltaSafe(travel,pelvisAngle)*.49;
-  const hip=pelvisAngle+torque*.58;
+  const kicking=!!a?.kick,dt=age-wind;
+  const kickPhase=dt<-3?'Chamber':dt<=1?'Snap':dt<=7?'Re-chamber':'Plant';
+  const chamber=kicking?smooth(age/Math.max(1,wind-3))*(1-smooth((dt-7)/Math.max(1,a.end-wind-9))):0;
+  const extension=kicking?smooth((dt+3)/3)*(1-smooth(dt/7)):0;
+  const support=hand===1?0:1;
+  const pivotYaw=-hand*Math.PI*.5*chamber;
+  const hip=pelvisAngle+torque*.58*(1-chamber)+pivotYaw+rotationAngle;
   const pf=vec(Math.cos(hip),0,Math.sin(hip)),ps=vec(-pf.z,0,pf.x);
-  const stance=(earth?.525:water?.37:air?.35:.383)+.042*pace;
+  const stance=(earth?.525:water?.37:air?.35:.383)+.042*pace+.15*plant;
   const depth=(earth?.153:air?.419:.436)+.077*pace;
   // Damped angular chain, with continuous unwrapped yaw across the +/-pi seam.
   const gain=Math.min(.32,.55*rate/(lag+1));
@@ -72,9 +86,8 @@ function puppet(){
   const fire=a?smooth((a.age-a.wind+3)/3):0;
   const after=a?sat((a.age-a.wind)/(a.end-a.wind)):0;
   const release=1-smooth(after),snap=fire*release,coil=load*(1-fire);
-  const kick=a?.kick?snap:0,swing=a?Math.sin(sat((a.age-a.wind+7)/15)*Math.PI):0;
   const transfer=follow('transfer',unwind*(1-back)-lead*(1-unwind),.29,.36);
-  const fold=follow('fold',a?.kick?coil:0,.52,.35);
+
   const flight=o.toss?Math.sin(Math.PI*sat((32-o.reap)/20)):0;
   const fall=o.reap?sat(o.reap/12)*(o.toss?1:sat((t-o.impact)/6)):0;
   const start=vec(o.x,0,o.z);
@@ -84,7 +97,7 @@ function puppet(){
   vel.addScaledVector(recoil,-.13).multiplyScalar(.78);recoil.add(vel).clampLength(0,.31);
   const aim=(j,push)=>{
    const sign=j*2-1;
-   const yaw=pelvisAngle-.57*turn;
+   const yaw=pelvisAngle;
    const pt=add(add(start,vec(-Math.sin(yaw),0,Math.cos(yaw)),stance*sign),
      vec(Math.cos(yaw),0,Math.sin(yaw)),-depth*sign);
    if(push){
@@ -96,7 +109,48 @@ function puppet(){
    pt.y=.069;return pt
   };
   for(let j=0;j<2;j++)if(!feet[j])feet[j]={p:aim(j,false),phase:1,yaw:pelvisAngle+(j?.76:-.1)};
-  if(feet.every(q=>q.phase>=1)){
+  // Retain a world-space support point for the entire kick. Roll onto the
+  // ball of the foot as the pelvis turns, then unwind after re-chambering.
+  // A slow walk may already be in progress. Replace its old landing target
+  // with two overlapping steps, first to the inside, then out to a wide base.
+  if(o.dash===12&&o.pivot?.end){
+   const trailing=feet[0].p.dot(evadeDir)<feet[1].p.dot(evadeDir)?0:1;
+   evadeFeet=feet.map((foot,j)=>{
+    const sign=j*2-1,end=o.pivot.end;
+    const to=vec(end.x,.069,end.z).addScaledVector(
+      vec(Math.cos(end.h),0,Math.sin(end.h)),-sign*.395)
+      .addScaledVector(vec(-Math.sin(end.h),0,Math.cos(end.h)),sign*.443);
+    foot.phase=1;foot.roll=0;
+    return {from:foot.p.clone(),yaw:foot.yaw,to,first:j===trailing}
+   })
+  }
+  if(!o.dash||kicking)evadeFeet=null;
+  if(evadeFeet)feet.forEach((foot,j)=>{
+   const step=evadeFeet[j],u=sat(((13-o.dash)-(step.first?1:4))/(step.first?6:8));
+   const arch=Math.sin(Math.PI*u);
+   foot.p=mix(step.from,step.to,smooth(u)).addScaledVector(vec(-evadeDir.z,0,evadeDir.x),arch*(j?.18:-.18));
+   foot.p.y+=arch*.15;
+   foot.yaw=step.yaw+deltaSafe(o.pivot.end.h+(j?.8:-.12),step.yaw)*smooth(u)+rotationAngle*.64;
+  });
+  if(!kicking)kickLock=null;
+  if(kicking&&!kickLock){
+   kickLock=feet.map(foot=>({p:foot.p.clone(),yaw:foot.yaw}));
+   for(const foot of feet){foot.phase=1;foot.roll=0}
+  }
+  if(kicking){
+   for(let j=0;j<2;j++){
+    const foot=feet[j],lock=kickLock[j];
+    foot.p.copy(lock.p);foot.p.y+=(.069-foot.p.y)*smooth(age/3);
+    if(j===support&&hand<0){
+     const advance=sat((start.clone().sub(lock.p).dot(f)-.12)/.5);
+     const u=sat(age/(wind*.44));
+     foot.p.addScaledVector(f,.41*advance*smooth(u));
+     foot.p.y+=Math.sin(Math.PI*u)*.104*advance;
+    }
+    foot.yaw=lock.yaw+(j===support?pivotYaw:0)
+   }
+  }
+  if(!evadeFeet&&!kicking&&feet.every(q=>q.phase>=1)){
    let j=speed>.2&&feet.every(q=>!q.from)?Number(forward>0):step%2;
    if(feet.some(q=>q.from)&&feet[1-j].p.distanceTo(aim(1-j,false))>feet[j].p.distanceTo(aim(j,false))+.18)j=1-j;
    if(feet[j].p.distanceTo(aim(j,false))>(speed>.2?.164:.13)){
@@ -120,22 +174,33 @@ function puppet(){
   }
   const settle=follow('stance',pace,.2);
   const base=add(add(start,ps,.11*weight+.021*breath),pf,(earth?.006:.059)+transfer*.108+.036*shift);
+  if(kicking){
+   const anchor=feet[support].p;
+   base.lerp(anchor,.54*chamber);
+   base.addScaledVector(f,.11*extension)
+  }
   const sink=follow('sink',(a?.heavy||['wave','wheel','spin','stomp'].includes(kind)?.135:.088)*lead*(1-unwind),.26,.39);
-  base.y=(earth?.478:air?.58:.543)-sink-.056*settle+.051*Math.abs(weight)*2+.081*Math.abs(turn)
+  base.y=(earth?.478:air?.58:.543)-sink-.056*settle+.051*Math.abs(weight)*2+.047*Math.abs(turn)-.135*dip-.063*plant+.188*chamber
     -.06*(o.stun?1:0)+.016*breath;
-  base.y+=flight*.65-.262*fall-(kind==='sweep'?.077*swing:0)+(kind==='spin'?.152*swing:0);
+  base.y+=flight*.65-.262*fall-(kind==='sweep'?.15*extension:0);
   const surge=follow('surge',unwind*(1-back)*(a?.kick?-.18:.18),gain);
   const spine=add(add(add(base,f,.073+surge+.024*Math.sin(breathPhase-.4)),lean),recoil);
   spine.addScaledVector(s,.024*Math.cos(breathPhase-.27));
   spine.addScaledVector(f,-.55*fall);spine.y+=.485-.42*fall-.09*lean.length()-.055*sink/.13+.012*Math.sin(breathPhase-.32);
+  spine.addScaledVector(evadeDir,.14*dip+.07*Math.abs(turn));
+  const away=extension*(kind==='stomp'?.23:.39);
+  spine.addScaledVector(f,-away-lean.dot(f)*extension);
+  spine.y-=.12*extension;
   const rest=(earth?.10:water?.49:air?.56:.36)+.055*Math.sin(breathPhase-.33);
   const engaged=follow('engaged',lead*(1-back),.23);
   const returning=follow('return',unwind*(1-back),gain);
   const rotation=1.39*chest*(1-.34*returning*returning);
-  const twist=rest*(1-engaged)+deltaSafe(ribs,o.h+hipYaw)*.8+rotation;
+  const twist=(rest*(1-engaged)+deltaSafe(ribs,o.h+hipYaw)*.8+rotation)*(1-.82*Math.abs(turn))
+    +follow('pivotChest',rotationAngle,.36,.33);
   const across=vec(-Math.sin(o.h+twist),0,Math.cos(o.h+twist));
   const neck=add(spine,f,.05);neck.y+=.143;
-  const head=add(add(neck,f,.055),recoil,.32);head.y+=.14;
+  const head=add(add(neck,f,.055),recoil,.32);head.y+=.14;head.addScaledVector(evadeDir,.097*dip);
+  head.addScaledVector(f,-.14*extension);
   const seg=[],dots=[],cloth=[],hands=[],boots=[],palms=[],elbows=[],knees=[],anchors=[];
   const stick=(p,q,r,color)=>seg.push([p,q,r,color]);
   const ball=(p,r,color)=>dots.push([p,r,color]);
@@ -167,30 +232,45 @@ function puppet(){
    const sign=j*2-1,active=sign===hand,hip=add(base,ps,.137*sign),shoulder=add(spine,across,.305*sign);
    const boot=feet[j].p.clone();
    if(fall){const down=add(add(base,f,.67),s,sign*.25);down.y=.08+flight*1.2;boot.lerp(down,fall)}
-   if(active&&a?.kick){
-    const chamber=add(add(hip,f,.24),s,sign*.17);
-    chamber.y=kind==='sweep'?.135:.68;
-    const angle=pivot?sign*Math.max(-1.55,Math.min(1.55,(a.wind-a.age)*.18)):0;
-    const target=add(add(hip,f,Math.cos(angle)*.94),s,Math.sin(angle)*.94);
-    target.y=kind==='sweep'?.16:kind==='wheel'?1.31:1.02;
-    if(kind==='stomp'){target.copy(add(hip,f,.5));target.y=.06}
-    boot.lerp(chamber,fold).lerp(target,pivot?swing:kick)
+   const airborne=active&&kicking;
+   hip.y+=sign*hand*.102*extension;
+   const arc=pivot?hand*(1.23*(1-smooth((dt+4)/4))-.98*smooth(dt/6)):0;
+   const line=add(add(vec(),f,Math.cos(arc)),s,Math.sin(arc));
+   if(airborne){
+    // Ankle folds beneath the raised knee, then traces the heel's striking arc.
+    const folded=add(add(hip,f,.219),s,sign*.116);
+    folded.y=hip.y-.054;
+    const lift={wheel:.48,spin:.27,sweep:-.57,stomp:-.87,side:.12}[kind]??.12;
+    const direction=line.clone();direction.y=lift;
+    if(kind==='stomp')direction.addScaledVector(f,-.61);
+    const target=add(hip,direction.normalize(),.925);
+    if(kind==='stomp'){
+     const dy=hip.y-.072;
+     target.copy(add(hip,f,Math.sqrt(Math.max(.01,.925**2-dy*dy))));target.y=.072
+    }else target.y=Math.max(.072,target.y);
+    boot.lerp(folded,chamber).lerp(target,extension)
    }
-   // Keep a chambered foot moving through a feint without filtering the support foot.
-   const airborne=active&&a?.kick;
    for(const k of ['x','y','z']){
-    const delta=follow('lift'+j+k,airborne?boot[k]-feet[j].p[k]:0,.73,.24);
-    if(!fall)boot[k]=feet[j].p[k]+delta
+    const key='lift'+j+k;
+    if(airborne)channels.set(key,{x:boot[k]-feet[j].p[k],v:0});
+    else if(!fall)boot[k]+=follow(key,0,.39,.34)
+   }
+   if(evadeFeet){
+    const d=boot.clone().sub(hip),max=Math.sqrt(Math.max(.05,.97*.97-d.y*d.y));
+    d.y=0;d.clampLength(0,max);boot.x=hip.x+d.x;boot.z=hip.z+d.z;
    }
    const reach=boot.clone().sub(hip);
-   if(reach.length()>1.04&&!kick&&!fall&&feet[j].phase>=1&&boot.y<.075){
+   if(reach.length()>1.04&&!evadeFeet&&!kicking&&!fall&&feet[j].phase>=1&&boot.y<.075){
     const ground=Math.sqrt(Math.max(.05,1.035*1.035-reach.y*reach.y));
     reach.y=0;reach.setLength(ground);boot.x=hip.x+reach.x;boot.z=hip.z+reach.z;
     feet[j].p.copy(boot);feet[j].p.y=.069
    }
-   const toe=feet[j].yaw+(active?0:hand*.65*swing);
+   const toe=feet[j].yaw;
    const facing=vec(Math.cos(toe),feet[j].roll||0,Math.sin(toe));
-   const knee=joint(hip,boot,add(facing,s,sign*(earth?.65:.27)),.465);
+   if(airborne)facing.lerp(line,chamber);
+   const pole=add(facing,s,sign*(earth?.65:.27));
+   if(airborne)pole.lerp(add(add(vec(0,1,0),f,.65),s,sign*.12),chamber);
+   const knee=joint(hip,boot,pole,.465);
    knees.push(knee);anchors.push(hip);
    stick(hip,knee,.15,'trouser');stick(knee,boot,.11,'shin');
    stick(boot,add(boot,facing,.211),.092,'dark');boots.push(boot);
@@ -244,6 +324,16 @@ function puppet(){
     palm.y+=sign*.19*Math.sin(2*Math.PI*after)*release;
     normal.addScaledVector(ws,sign*(uncurl*.36-lagged*.24));
    }
+   if(kicking&&!active){
+    const counter=add(add(spine,f,-.89),s,sign*.38);
+    counter.y-=.12;
+    palm.lerp(counter,smooth((dt+4)/4)*(1-smooth(dt/9)))
+   }
+   if(turn){
+    const angle=o.h+rotationAngle+sign*1.1;
+    const guide=add(spine,vec(Math.cos(angle),sign*.23,Math.sin(angle)),.87);
+    palm.lerp(guide,Math.abs(turn))
+   }
    // Filter targets relative to the moving spine, including interrupted casts.
    for(const k of ['x','y','z']){
     palm[k]=spine[k]+follow('p'+j+k,palm[k]-spine[k],.52,.32);
@@ -274,7 +364,7 @@ function puppet(){
    stick(heel,add(add(heel,width,-sign*.105),axis,.072),.027,'skin');
    palms.push({normal,axis,width,centre:add(palm,axis,.098)});
    const trail=trails[j];
-   if(a&&a.age<a.wind+6){
+   if((a&&a.age<a.wind+6)||Math.abs(turn)>.04){
     const p=mix(elbow,palm,.68),r=.111+.075*coil;
     const theta=t*.37+sign*1.9;
     trail.push(add(add(p,width,r*Math.cos(theta)),normal,r*Math.sin(theta)));
@@ -291,7 +381,7 @@ function puppet(){
   ball(hair,.204,'hair');stick(add(head,vec(0,.051,0)),add(head,vec(0,.092,0)),.207,'trim');
   if(o.el===0||o.el===2)ball(add(hair,f,-.18),.119,'hair');
   tail(3,add(hair,f,-.16),.127,.49);
-  return points={torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
+  return points={kickPhase,extension,chamber,rotationAngle,footYaw:feet.map(b=>b.yaw),torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
  }
  return {update}
 }

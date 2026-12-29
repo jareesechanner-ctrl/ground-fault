@@ -105,10 +105,48 @@ for(const hand of [-1,1])for(const kind of ['wave','wheel','spin']){
 }
 console.log('Open guard, two-handed thrust and mirrored sweeps passed')
 {
- const g=pair(4),o=g.units[0];o.dz=1;g.order(0,'dash');
- const arc=[];
- for(let i=0;i<12;i++){g.step();arc.push(o.x)}
- assert.ok(Math.min(...arc)<-2.12&&Math.abs(o.x+2)<.06);
- assert.ok(o.z>1.2);
- console.log('Curved sidestep passed')
+ // The new sidestep preserves distance throughout its arc, including the landing.
+ for(const dz of [-1,1]){
+  const g=pair(4),[o,v]=g.units;o.dz=dz;g.order(0,'dash');
+  for(let i=0;i<12;i++){
+   g.step();
+   assert.ok(Math.abs(Math.hypot(o.x-v.x,o.z-v.z)-4)<.001);
+   if(i===3)assert.ok(g.poses[0].base.y<.46);
+  }
+  assert.ok(o.z*dz>1.35&&Math.hypot(o.vx,o.vz)<.5);
+  assert.ok(g.poses[0].boots.every(b=>b.y<.071))
+ }
+ for(const [d,dx,dz] of [[4,-1,0],[1.2,0,1]]){
+  const g=pair(d),o=g.units[0];o.dx=dx;o.dz=dz;g.order(0,'dash');
+  ticks(g,10);const p=g.poses[0];
+  assert.ok(Math.abs(p.rotationAngle)>3.1&&p.trails.every(t=>t.length>3));
+  ticks(g,2);assert.ok(g.poses[0].boots[0].distanceTo(g.poses[0].boots[1])>1)
+ }
+ console.log('Orbital dodges, reverse and wide pivots passed')
 }
+for(const kind of ['wheel','spin','stomp','sweep','side'])for(const hand of [-1,1]){
+ const rig=puppet(),o={x:0,z:0,h:0,vx:0,vz:0,el:1};
+ const wind={wheel:24,spin:23,stomp:29,side:18,sweep:14}[kind],end=wind+(wind>20?23:17);
+ const i=hand>0?1:0,j=1-i,frames=[rig.update(o,0)];
+ for(let age=1;age<end;age++){
+  o.action={age,wind,end,kind,hand,kick:true};
+  frames.push(rig.update(o,age))
+ }
+ const load=frames[wind-3],hit=frames[wind],fold=frames[wind+7];
+ for(const p of [load,fold]){
+  assert.ok(p.knees[i].y>p.base.y+.32);
+  assert.ok(p.boots[i].distanceTo(p.anchors[i])<.3)
+ }
+ assert.ok(hit.boots[i].distanceTo(hit.anchors[i])>.88);
+ assert.ok(Math.abs(Math.abs(load.footYaw[j]-frames[0].footYaw[j])-Math.PI/2)<.001);
+ assert.ok(load.boots[j].distanceTo(fold.boots[j])<.001);
+ assert.ok(hit.spine.x<hit.base.x-.15&&hit.hands[j].x<hit.base.x-.4);
+ assert.ok(frames[end-2].boots[i].y<.071)
+}
+{
+ const g=pair(2,1);g.order(0,'heavy');ticks(g,24);
+ const foot=g.poses[0].active,ring=g.fx.find(e=>e.kind==='foot');
+ assert.ok(ring&&Math.hypot(foot.x-ring.x,foot.z-ring.z)<.001);
+ ticks(g,21);assert.equal(g.fx.filter(e=>e.kind==='foot').length,2)
+}
+console.log('Ten mirrored kicks, support pivot, counterbalance and foot ripples passed')
