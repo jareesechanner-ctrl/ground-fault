@@ -70,7 +70,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     if(!blocked({x:p.x,y:u.y}))u.x=p.x;
     if(!blocked({x:u.x,y:p.y}))u.y=p.y;
   }
-  function pose(u,k,t){u.pose=k;u.start=s.time;u.until=s.time+t}
+  function pose(u,k,t){u.vx=u.vy=0;u.pose=k;u.start=s.time;u.until=s.time+t}
   function effect(u,p,k){fx.push({x:u.x,y:u.y,tx:p.x,ty:p.y,k,el:u.el,t:s.time})}
   function damage(u,v,power,push,why){
     v.hp=Math.max(0,v.hp-power);v.balance=Math.max(0,v.balance-power*1.8);
@@ -325,9 +325,13 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
       }
       u.pose=reset?'Reset':wait?'Read':'Step';
     }
-    if(u.dir!=null){
+    {
       const speed=(u.el==='Air'?2.46:u.el==='Earth'?1.85:2.1)*(escape?1.33:1);
-      slide(u,u.dir,speed*dt);u.walk+=speed*dt*5
+      const accel=u.dir==null?.4:.29;
+      u.vx=(u.vx||0)*(1-accel)+(u.dir==null?0:Math.cos(u.dir)*speed*accel);
+      u.vy=(u.vy||0)*(1-accel)+(u.dir==null?0:Math.sin(u.dir)*speed*accel);
+      const d=Math.hypot(u.vx,u.vy)*dt;
+      slide(u,Math.atan2(u.vy,u.vx),d);u.walk+=d*5
     }
   }
   function step(){

@@ -3,7 +3,7 @@ const $=q=>document.querySelector(q),T=THREE,pi=Math.PI;
 const tint={Earth:'#ffb83f',Water:'#51b6ff',Air:'#8fffe8',Fire:'#ff5939'},team=['#65f2cd','#ff8477'];
 const settings={battle:['Match','1v1','1v2','1v3','1v4','2v3','4v4'],floor:['Terrain','Court','Gate','Pillars'],skill:['Squad skill','Veteran','Trained','Rookie'],element:['Your lead','Earth','Water','Fire','Air'],enemy:['Rival lead','Fire','Air','Water','Earth']};
 const help={Counter:'Draw an attack, defend and strike during recovery.',Pressure:'Close the gap and keep attacking while you have stamina.',Contain:'Stay outside striking distance and punish anyone who closes in.',Breakout:'Tap open ground to retreat there. Fighters stop attacking.',Collapse:'Concentrate attacks on the weakest rival.',Peel:'Attack the opponent closest to a wounded teammate.','Back to back':'Regroup in pairs to limit exposed angles.'};
-let directional=true,seed=91,game,frames,playing=false,cursor=0,rate=1,order='Counter',selected=0,zoom=false,last=0,acc=0,review=false;
+let directional=false,seed=91,game,frames,playing=false,cursor=0,rate=1,order='Counter',selected=0,zoom=false,last=0,acc=0,review=false;
 for(const [id,[name,...values]] of Object.entries(settings)){
   $('nav').insertAdjacentHTML('beforeend','<label>'+name+'<select id="'+id+'">'+values.map(v=>'<option>'+v+'</option>').join('')+'</select></label>');
   $('#'+id).onchange=reset
@@ -96,48 +96,51 @@ const shade=new T.MeshBasicMaterial({color:0x040b16,transparent:true,opacity:.42
 const shadows=Array.from({length:8},()=>{
  const m=new T.Mesh(new T.CircleGeometry(.48,24),shade);world.add(m);m.rotation.x=-pi/2;return m
 });
+// Replay uses the same body solver as direct duels. Reconstruct a short
+// history after a seek so planted feet do not depend on the seek direction.
 function body(el){
-  const root=group(world),coat=tint[el],cloth={Fire:'#862d2f',Earth:'#865020',Air:'#d6edea',Water:'#1d568d'}[el],ink='#111b2c',skin={Fire:'#cf8458',Water:'#955239',Air:'#ba7650',Earth:'#75432f'}[el];
-  const torso=group(root),head=group(torso);head.position.y=.63;
-  mesh(torso,cloth,0,.25,0,.54,.57,.36,tube);
-  mesh(torso,coat,0,.44,0,.57,.17,.36,tube);
-  mesh(torso,ink,0,.07,0,.51,.13,.36,tube);
-  mesh(torso,coat,.06,.3,.172,.073,.52,.04).rotation.z=-.46;
-  mesh(torso,coat,.135,-.09,.16,.09,.33,.055).rotation.z=.32;
-  mesh(head,skin,0,.06,.02,.345,.39,.34,sphere);
-  mesh(head,ink,0,.158,-.025,.395,.29,.39,sphere);
-  mesh(head,coat,0,.122,0,.398,.052,.403,tube);
-  if(el==='Air'||el==='Water')mesh(head,ink,0,.283,-.09,.18,.17,.19,sphere);
-  if(el==='Earth')mesh(head,coat,0,.205,0,.59,.125,.59,new T.CylinderGeometry(.13,.49,1,12));
-  if(el==='Fire')for(let i=-1;i<=1;i++)mesh(head,'#ff9d25',i*.092,.3,-.02,.125,.25,.17,tube).rotation.x=-.48;
-  for(const i of [-1,1])mesh(head,ink,i*.076,.066,.176,.063,.028,.029);
-  const limbs=[-1,1].map(i=>{
-    const arm=group(torso),fore=group(arm),leg=group(root),shin=group(leg);
-    arm.position.set(i*.265,.414,0);fore.position.y=-.326;
-    mesh(arm,cloth,0,-.127,0,.217,.365,.22,tube);
-    mesh(fore,skin,0,-.137,0,.148,.29,.15,tube);
-    mesh(fore,coat,0,-.221,0,.17,.162,.17,tube);
-    mesh(fore,ink,0,-.34,.02,.18,.18,.2,sphere);
-    leg.position.set(i*.144,0,0);shin.position.y=-.39;
-    mesh(leg,ink,0,-.195,0,.245,.43,.257,tube);mesh(shin,cloth,0,-.184,0,.17,.37,.18,tube);
-    mesh(shin,ink,0,-.355,.057,.192,.16,.31);
-    return {i,arm,fore,leg,shin}
-  });
-  return {el,root,animate(u,t){
-    const k=u.pose,p=Math.min(1,Math.max(0,(t-(u.start||0))/(u.until-u.start||1)));
-    const blow=k==='Strike'||k==='Kick',extension=blow?Math.cos(pi*p/2):0;
-    const guard=k==='Guard',coil=k==='Coil'||k==='Probe'||k==='Riposte',hurt=k==='Reel'||k==='Stagger';
-    const step=u.dir!=null&&['Step','Reset','Read'].includes(k)?Math.sin(u.walk):0;
-    root.position.set(u.x,u.hp?.74+.03*Math.abs(step)-(coil?.1:0):.18,u.y);
-    root.rotation.set(0,pi/2-u.h,u.hp?0:pi*.5,'YXZ');
-    torso.rotation.set(hurt?-.43*(1-p):k==='Kick'?-.4*extension:coil?.28:.1+.23*extension,coil?-.61:.28+extension*.74,k==='Evade'?-.61:0);
-    for(const {i,arm,fore,leg,shin} of limbs){
-      const forming=u.form&&(u.form.lane==='Top'||(u.form.lane==='Left'?i===-1:i===1));
-      const punch=i===1&&k==='Strike'?extension:0,kick=i===1&&k==='Kick'?extension:0;
-      arm.rotation.set(forming?(u.form.lane==='Top'?-2.57:-1.18):guard?-1.22:k==='Cast'?-1.65:coil&&i===1?.16:-.73-.84*punch+.22*step*i,.1*i,i*(guard?-.16:.27));
-      fore.rotation.x=forming?-.82:guard?-1.71:-1.53*(1-punch);
-      leg.rotation.set(-.36-i*(.34+.44*step)-kick*1.14,0,i*.31);shin.rotation.x=.53-.48*kick+.18*step*i
+  const root=group(world),axis=new T.Vector3(0,1,0),v=new T.Vector3();
+  const pal={coat:{Earth:'#b67626',Fire:'#aa362c',Air:'#329b85',Water:'#26669c'}[el],skin:'#b87952',trim:tint[el],dark:'#121b2a',hair:'#241e24',trouser:'#172033',shin:'#28415a'};
+  const pieces=[],feet=[];
+  let rig=puppet(),atFrame=-1,who=-1,pose;
+  function sample(j,id){
+    const f=frames[j],u=f.units[id],prev=frames[Math.max(0,j-1)].units[id];
+    const k=u.pose,age=Math.max(0,(f.time-u.start)*60||0),wind=(u.until-u.start)*60;
+    const loading=u.attack||u.form;
+    const lane=['Left','Top','Right'].indexOf(u.form?.lane||u.lane||'Top');
+    let action=null;
+    if(loading)action={age,wind,end:wind+20,lane,kick:!!u.attack?.heavy};
+    if(['Kick','Strike','Cast'].includes(k))action={age:18+age,wind:18,end:18+wind,lane,kick:k==='Kick'};
+    const vx=Math.max(-7,Math.min(7,(u.x-prev.x)*40)),vz=Math.max(-7,Math.min(7,(u.y-prev.y)*40));
+    return rig.update({el:['Water','Fire','Air','Earth'].indexOf(el),x:u.x,z:u.y,h:u.h,vx,vz,hitX:vx,hitZ:vz,
+      impact:u.hit>0?u.hit:0,action,lane,dash:k==='Evade',guard:k==='Guard',stun:k==='Stagger'||k==='Reel'},j)
+  }
+  return {root,animate(u){
+    if(!cursor||who!==u.id||cursor<atFrame||cursor>atFrame+6){
+      rig=puppet();atFrame=Math.max(-1,cursor-24);who=u.id
     }
+    while(atFrame<cursor)pose=sample(++atFrame,u.id);
+    let k=0;
+    function render(a,b,r,c){
+      let part=pieces[k];if(!part)part=pieces[k]=mesh(root,pal[c],0,0,0,1,1,1,b?tube:sphere);
+      k++;
+      if(b){
+        part.position.copy(a).lerp(b,.5);v.subVectors(b,a);
+        part.scale.set(r*2,v.length()+r*.45,r*2);
+        part.quaternion.setFromUnitVectors(axis,v.normalize())
+      }else{part.position.copy(a);part.scale.setScalar(2*r)}
+    }
+    for(const part of pose.seg)render(...part);
+    for(const [p,r,c] of pose.dots)render(p,null,r,c);
+    for(const [a,b,r] of pose.cloth)render(a,b,r,'trim');
+    for(let j=0;j<2;j++){
+      if(!feet[j]){
+        const foot=feet[j]=new T.Mesh(new T.CircleGeometry(.18,12),shade);
+        root.add(foot);foot.rotation.x=-pi/2
+      }
+      const p=pose.boots[j];feet[j].position.set(p.x,.017,p.z)
+    }
+    root.scale.y=u.hp?1:.15
   }}
 }
 const hud=$('#hud'),ctx=hud.getContext('2d'),stage=$('#stage');
