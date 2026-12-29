@@ -148,6 +148,7 @@ function court(canvas,hud){
  }
  function draw(G,poses,debug){
   const [a,b]=G.units,t=G.t,flow=G.flow;
+  const close=Math.max(0,Math.min(1,(3.4-Math.hypot(a.x-b.x,a.z-b.z))/1.5));
   const wanted=Math.max(6.25,Math.abs(a.x-b.x)+3.35,(Math.abs(a.z-b.z)*1.2+4.85)*cam.aspect)+
    Math.max(0,...G.shots.map(q=>q.r*1.55));
   if(lastTick!==t){
@@ -156,7 +157,7 @@ function court(canvas,hud){
    sx+=((a.x+b.x)/2-sx)*s;sz+=((a.z+b.z)/2-sz)*s;lastTick=t
   }
   scale=W/span;
-  const pulse=['counter','parry'].includes(G.impactKind)?G.trauma*.045:0;const range=span*(1-pulse)/(2*Math.tan(pi/10)*cam.aspect),pitch=70*pi/180,shake=G.trauma**2*.114;
+  const pulse=['counter','parry'].includes(G.impactKind)?G.trauma*.045:0;const range=span*(1-pulse)/(2*Math.tan(pi/10)*cam.aspect),pitch=(70+close*13)*pi/180,shake=G.trauma**2*.114;
   const j=G.contact?.h||0,imp=G.hitstop?shake:0;const x=sx+Math.sin(t*8)*shake+Math.cos(j)*imp,z=sz-.32+Math.cos(t*5)*shake+Math.sin(j)*imp;
   cam.position.set(x,.58+range*Math.sin(pitch),z+range*Math.cos(pitch));
   cam.lookAt(x,.58,z);cam.updateMatrixWorld();
@@ -189,25 +190,34 @@ function court(canvas,hud){
      ctx.strokeStyle=j?'#b2ecff':'#36a8ff';ctx.lineWidth=j?2:5;ctx.stroke()
     }
    }
-   formMark(ctx,proj,o,o.el,col,t/60);
+   if(close<.5)formMark(ctx,proj,o,o.el,col,t/60);
+   else arc(o,.76,1.98,4.30,3,col);
    if(o.guardHeld||o.guard||o.parry)arc(o,.86,-1.05,1.05,o.parry?5:3,o.parry?'#fff':col);
    const cast=o.action;
    if(cast?.heavy&&cast.age<cast.wind){
     const f=cast.age/cast.wind;
     ctx.save();ctx.shadowColor=col;ctx.shadowBlur=8;
+    if(close>.5){
+     arc(o,.87,pi-f*1.6,pi+f*1.6,4,col)
+    }else{
     arc(o,1.03,0,2*pi,2,col+'56');
     arc(o,1.03,-pi*f,pi*f,3+2*f,f>.84?'#ffffff':col);
+    }
     if(cast.spec?.armor)arc(o,.95,-1.35,1.35,4,'#ffe3a5');
     ctx.restore()
    }
    if(o.specialGuard||o.slip)arc(o,.96,0,2*pi,3,o.specialGuard?'#ffdf87':'#ddf6ff');
    const energy=o.action?(o.action.heavy?1:.54)*Math.min(1,p.coil+p.snap*1.6):o.parry?.72:0;
-   channel(ctx,p,proj,scale,col,t,energy);
+   if(close<.58)channel(ctx,p,proj,scale,col,t,energy);
    if(o.action?.kick&&p.extension>.15)glow(...proj(p.active.x,p.active.z,p.active.y),scale*.21*p.extension,col);
-   const [ix,iy]=proj(o.x,o.z-1.04,1);
+   const foe=G.units[1-o.id];
+   const side=o.x<foe.x||o.x===foe.x&&o.id===0?-1:1;
+   let [ix,iy]=close>.4?proj(o.x+side*1.2,o.z,1):proj(o.x,o.z-1.04,1);
+   iy=Math.max(99,Math.min(H-30,iy));
    ctx.font='bold 11px monospace';ctx.fillStyle='#07101ddd';
    const title=debug?o.state+' '+(o.action?.age??o.stun)+' · '+Math.hypot(o.vx,o.vz).toFixed(1)+' m/s':o.broken?'GUARD BREAK':o.open?'OPEN':o.parry||o.specialGuard?'REDIRECT':o.action?o.action.name.toUpperCase():o.id===0?'P1':G.mode===0?'CPU':'P2';
    const width=ctx.measureText(title).width+14;
+   ix=Math.max(width/2+4,Math.min(W-width/2-4,ix));
    ctx.fillRect(ix-width/2,iy-13,width,18);ctx.fillStyle=o.open?'#ffd48b':col;ctx.fillText(title,ix,iy);
    if(debug){
     arc(o,.33,0,2*pi,2,'#54f4de');const a=o.action;if(a&&a.age===a.wind){const g=G.activeHitboxes?.find(b=>b.id===o.id);if(g){arc(g,g.r,-g.angle,g.angle,3,'#ff4c51');line(ctx,proj(g.x,g.z),proj(g.x+Math.cos(g.h-g.angle)*g.r,g.z+Math.sin(g.h-g.angle)*g.r),2,'#ff4c51');line(ctx,proj(g.x,g.z),proj(g.x+Math.cos(g.h+g.angle)*g.r,g.z+Math.sin(g.h+g.angle)*g.r),2,'#ff4c51')}}
@@ -242,6 +252,8 @@ function court(canvas,hud){
    ctx.globalAlpha=1;glow(...proj(q.x,q.z),scale*.34,c)
   }
   for(const e of G.fx){
+   if(close>.55&&['crescent','vortex','foot','ribbon'].includes(e.kind))continue;
+   if(G.touch&&t-e.t<15&&G.touch.tick===e.t&&['hit','guard','counter','parry'].includes(e.kind))continue;
    const age=Math.min(1,(t-e.t)/25),[x,y]=proj(e.x,e.z,1),col=['parry','counter'].includes(e.kind)?'#ffd65b':colors[e.el];
    ctx.globalAlpha=(1-age)**2;
    if(['hit','guard','counter','parry'].includes(e.kind)){arc(e,.18+age*.92,0,2*pi,Math.max(1,4*(1-age)),e.kind==='guard'?'#c5edff':col);arc(e,.09+age*.7,0,2*pi,1.4,'#fff');glow(x,y,scale*(.14+age*.24),col)}
@@ -264,8 +276,25 @@ function court(canvas,hud){
     line(ctx,[x+dx*age,y+dz*age],[x+dx*(age+.16),y+dz*(age+.16)],2,col)
    }
   }
+  const mark=G.touch;
+  if(mark&&t-mark.tick<12){
+   const [x,y]=proj(mark.x,mark.z,mark.y),col=mark.result==='block'?'#89e8ff':mark.result==='parry'?'#ffdc71':colors[mark.el];
+   ctx.save();ctx.globalAlpha=1-(t-mark.tick)/12;
+   if(mark.tip){
+    const p=proj(mark.tip.x,mark.tip.z,mark.tip.y);
+    if(Math.hypot(p[0]-x,p[1]-y)>scale*.13){
+     line(ctx,p,[x,y],scale*.075,col);line(ctx,p,[x,y],2,'white')
+    }
+   }
+   for(let i=0;i<8;i++){
+    const a=i*pi/4+.24,l=scale*(i%2?.135:.215);
+    line(ctx,[x+Math.cos(a)*4,y+Math.sin(a)*4],[x+l*Math.cos(a),y+l*Math.sin(a)],2,i%2?col:'#fff')
+   }
+   dot(ctx,x,y,4,'#fff');ctx.restore()
+  }
   for(const s of flow.steam){
-   const a=(flow.tick-s.t)/25;ctx.globalAlpha=.28*(1-a);dot(ctx,...proj(s.x+.14*a,s.z,1.9*a),scale*(.09+.27*a),'#e4f5ff')
+   if(G.units.some(o=>Math.hypot(o.x-s.x,o.z-s.z)<1.12))continue;
+   const a=(flow.tick-s.t)/25;ctx.globalAlpha=.13*(1-a);dot(ctx,...proj(s.x+.14*a,s.z,1.9*a),scale*(.09+.27*a),'#e4f5ff')
   }
   ctx.globalAlpha=1
  }

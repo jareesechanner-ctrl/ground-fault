@@ -6,7 +6,7 @@ const yaw=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 // Swept capsule vs circle: one continuous contact, independent of the dye grid.
 const capsule=(a,b,v,r)=>{const dx=b.x-a.x,dz=b.z-a.z,k=cap(((v.x-a.x)*dx+(v.z-a.z)*dz)/Math.max(1e-9,dx*dx+dz*dz),0,1);return Math.hypot(v.x-a.x-dx*k,v.z-a.z-dz*k)<=r};
-const geometry=(o,a)=>({x:o.x,z:o.z,h:a.h,r:(a.heavy?[1.75,2.02,2.22,1.83][o.el]:{punch:1.81,sweep:1.65,elbow:1.29,side:1.93,reap:1.28}[a.kind])+a.drive*.32,angle:a.kind==='spin'?Math.PI:['sweep','wheel'].includes(a.kind)?1.37:.83});
+const geometry=(o,a)=>({x:o.x,z:o.z,h:a.h,r:(a.heavy?[1.75,2.02,2.22,1.83][o.el]:{punch:1.81,sweep:1.65,elbow:1.34,side:1.93,reap:1.28}[a.kind])+a.drive*.32,angle:a.kind==='spin'?Math.PI:['sweep','wheel'].includes(a.kind)?1.37:.83});
 const sector=(shape,v)=>{const d=distance(shape,v),ang=cap(delta(yaw(shape,v),shape.h),-shape.angle,shape.angle),h=shape.h+ang,k=cap(d*Math.cos(delta(yaw(shape,v),h)),0,shape.r);return Math.hypot(v.x-shape.x-Math.cos(h)*k,v.z-shape.z-Math.sin(h)*k)<=.33};
 function match(mode=0,types=[0,1],seed=421,roles=[]){
  const roster=typeof module==='undefined'?Roster:require('./roster.js');
@@ -75,7 +75,7 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
    else{
     o.plan=v.open||v.stun?'Punish':d>1.48?'Approach':'Circle';
     if(d>1.85&&d<4.9&&o.chi>=28&&(rush&&(opening||o.boost||rand()<.24)||o.role==='Brawler'&&opening))order(o.id,'gap');
-    else if(d<1.36&&(!v.action||v.open)&&rand()<.46)order(o.id,'throw');
+    else if(d<1.59&&(!v.action||v.open)&&rand()<.46)order(o.id,'throw');
     else if(d<1.78&&rand()<.7)order(o.id,rand()<.36?'heavy':'light');
     else if(d>1.8&&d<6.5&&(!rush||d>4.9)&&rand()<.67&&o.st>16)order(o.id,o.chi<24||v.action?.gap||rand()<.38?'bolt':'heavy')
    }
@@ -136,7 +136,7 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
   const range=distance(o,v);
   const hot=o.el===1&&(o.heat||flow.affinity(1,o.x,o.z)>.15);
   if(spec)o.cd[spec.slot]=o.kit.cd;
-  const kind=spec?spec.kind:bolt?'bolt':gap?['wave','wheel','spin','stomp'][o.el]:heavy?['wave',range>2.2?'spear':'wheel',range>2.4?'vortex':'spin',range>2.2?'fissure':'stomp'][o.el]:grab?'reap':(o.el===3||o.el===1)?'punch':range<1.18?'elbow':range<1.55?'sweep':'side';
+  const kind=spec?spec.kind:bolt?'bolt':gap?['wave','wheel','spin','stomp'][o.el]:heavy?['wave',range>2.2?'spear':'wheel',range>2.4?'vortex':'spin',range>2.2?'fissure':'stomp'][o.el]:grab?'reap':(o.el===3||o.el===1)?'punch':range<1.58?'elbow':range<1.72?'sweep':'side';
   const name=spec?spec.name:bolt?'Pulse':gap?Currents.moves[o.el]:heavy?({spear:'Flame spear',vortex:'Wind vortex',fissure:'Seismic fissure'}[kind]||Arts[o.el]):{punch:o.el===3?'Iron palm':'Flash fist',elbow:'Rising elbow',sweep:'Low sweep',side:'Side kick',reap:'Hip throw'}[kind];
   const wind=spec?spec.wind:bolt?15:gap?[17,18,19,21][o.el]:heavy?21:grab?17:kind==='punch'?(o.el===1?14:16):kind==='elbow'?14:kind==='sweep'?16:18;
   const kick=['wheel','spin','stomp','sweep','side'].includes(kind);
@@ -149,7 +149,8 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
  function impact(o,v,a,q=null){
   G.impactHeavy=a.heavy;
   const h=q?q.h:a.h,dir=Math.abs(delta(v.h,h+Math.PI));
-  const pt={x:v.x-Math.cos(h)*.33,z:v.z-Math.sin(h)*.33};
+  const bearing=q?h:yaw(o,v);
+  const pt={x:v.x-Math.cos(bearing)*.43,z:v.z-Math.sin(bearing)*.43};
   const startup=!!v.action&&v.action.age<v.action.wind;
   const can=dir<1.39&&!v.broken&&!v.stun&&!v.open&&!v.dash&&!v.parrySuccess;
   if(startup&&v.action.spec?.armor&&!a.heavy&&a.kind!=='reap'){
@@ -266,7 +267,13 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
   }
   if(!a.kick)fx.push({x:o.x,z:o.z,h,sweep,el:o.el,t:G.t,kind:'ribbon',r:reach*.84});
   if(kind==='wheel'||kind==='spin')fx.push({x:o.x,z:o.z,h,el:o.el,t:G.t,kind:kind==='wheel'?'crescent':'vortex',r:reach*.84});
-  if(hit&&!v.dash&&!v.slip){a.hit=true;impact(o,v,a)}
+  if(hit&&!v.dash&&!v.slip){
+   a.hit=true;
+   const result=impact(o,v,a);
+   G.touch={tick:G.t,id:o.id,result,el:o.el,kind,hand:a.hand,heavy,
+    x:v.x-.43*Math.cos(yaw(o,v)),z:v.z-.43*Math.sin(yaw(o,v)),y:kind==='sweep'?.28:.9};
+   if(heavy)G.impactMs=Math.max(G.impactMs,94)
+  }
   else if(a.spec?.armor||a.gap&&(o.el!==0||type==='rush')){
    o.open=31;event('Miss · exposed')
   }else if(heavy){
@@ -340,9 +347,9 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
   }
   if(o.tether){
    const d=distance(o,v),h=yaw(o,v);
-   if(o.dash||o.parry||d<1.1){o.tether=0;o.vx*=.1;o.vz*=.1}
+   if(o.dash||o.parry||d<1.56){o.tether=0;o.vx*=.1;o.vz*=.1}
    else{
-    const pull=Math.min(8.4,(d-1)*22);
+    const pull=Math.min(8.4,(d-1.51)*22);
     o.vx=Math.cos(h)*pull;o.vz=Math.sin(h)*pull;
     o.x+=o.vx/60;o.z+=o.vz/60;o.h=h;
     flow.splash(o.x,o.z,o.vx*.54,o.vz*.54,0,.56,.46);return
@@ -393,7 +400,7 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
    if(Math.hypot(u,w)>1.2){o.vx+=u*.049;o.vz+=w*.049}
   }
   if(!a&&!o.stun&&!o.guardHeld)o.h+=cap(delta(yaw(o,v),o.h),-.19,.19);
-  if(a&&!a.gap&&a.age===a.wind-3&&!['spear','vortex','fissure'].includes(a.kind)&&distance(o,v)<2.1){const assist=Math.min(3.4,Math.max(0,(distance(o,v)-.98)*4));o.vx+=Math.cos(a.h)*assist;o.vz+=Math.sin(a.h)*assist}
+  if(a&&!a.gap&&a.age===a.wind-3&&!['spear','vortex','fissure'].includes(a.kind)&&distance(o,v)<2.1){const assist=Math.min(3.4,Math.max(0,(distance(o,v)-1.54)*4));o.vx+=Math.cos(a.h)*assist;o.vz+=Math.sin(a.h)*assist}
   if(o.guardHeld&&!a&&!o.open&&!o.stun){o.vx*=.6;o.vz*=.6}
   if(a?.spec?.type==='rush'&&o.el===0&&a.age<a.wind&&a.age%5===0)flow.ice(o.x,o.z);
   roster.fields(G,o);
@@ -421,12 +428,18 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
    if(mode===2||mode===0&&o.id)intent(o,v);
    command(o,v);move(o,v)
   }
-  const [p,r]=units,d=distance(p,r);
-  if(d<.93){
-   const h=yaw(p,r),k=(.93-d)*.5;
-   p.x-=Math.cos(h)*k;p.z-=Math.sin(h)*k;r.x+=Math.cos(h)*k;r.z+=Math.sin(h)*k
+  const [p,r]=units;
+  // Stop the advancing root. Transfer only the residual separation at the rim.
+  units.forEach(edge);
+  for(let pass=0;pass<4;pass++){
+   const d=distance(p,r),gap=1.54-d;if(gap<.00001)break;
+   const h=yaw(p,r),x=Math.cos(h),z=Math.sin(h);
+   const fwd=Math.max(0,p.vx*x+p.vz*z),back=Math.max(0,-r.vx*x-r.vz*z);
+   const k=gap*(fwd+back>.001?fwd/(fwd+back):.5);
+   p.x-=x*k;p.z-=z*k;r.x+=x*(gap-k);r.z+=z*(gap-k);
+   p.vx-=x*fwd;p.vz-=z*fwd;r.vx+=x*back;r.vz+=z*back;
+   units.forEach(edge)
   }
-  units.forEach(edge)
   // Advance every telegraph together, then resolve shared active frames in a stable alternating order.
   for(const o of units)if(o.action)o.action.age++;
   for(const i of G.t%2?[0,1]:[1,0]){
@@ -439,8 +452,13 @@ function match(mode=0,types=[0,1],seed=421,roles=[]){
   travel();units.forEach(edge);
   // Feed the floor field from the actual two hand positions and normals.
   for(const o of units){
-   const prev=G.poses[o.id],pose=rigs[o.id].update(o,G.t);
+   const prev=G.poses[o.id],pose=rigs[o.id].update(o,G.t,60,units[1-o.id]);
    G.poses[o.id]=pose;
+   if(G.touch?.tick===G.t&&G.touch.id===o.id){
+    const m=G.touch;
+    const tip=pose.tip;
+    if(tip){m.tip=tip;m.y=tip.y}
+   }
    if(pose.stamp)flash(pose.stamp.x,pose.stamp.z,3,'dust');
    const a=o.action;
    if(a?.kick){

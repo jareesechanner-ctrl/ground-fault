@@ -21,7 +21,7 @@ function puppet(){
  }
  const history=[];
  let gait=0,evade=0,evadeSign=1,wasDashing=false,wide=false,evadeHeading=0,kickLock=null,evadeFeet=null;
- function update(o,t,hz=60){
+ function update(o,t,hz=60,rival=null){
   if(time===t)return points;
   const reset=time<0||time>t||t-time>5;time=t;
   const speed=Math.hypot(o.vx,o.vz),f=vec(Math.cos(o.h),0,Math.sin(o.h)),s=vec(-f.z,0,f.x);
@@ -96,6 +96,23 @@ function puppet(){
   const flight=o.toss?Math.sin(Math.PI*sat((32-o.reap)/20)):0;
   const fall=o.reap?sat(o.reap/12)*(o.toss?1:sat((t-o.impact)/6)):0;
   const start=vec(o.x,0,o.z);
+  // In close quarters, fold the guard onto our side of the line of contact.
+  const axisTo=rival?vec(rival.x-o.x,0,(rival.z??rival.y)-o.z):vec();
+  const space=rival?axisTo.length():Infinity;
+  axisTo.normalize();
+  function limit(p,r){
+   if(space<3){
+    const excess=(p.x-o.x)*axisTo.x+(p.z-o.z)*axisTo.z-r;
+    if(excess>0)p.addScaledVector(axisTo,-excess)
+   }
+   return p
+  }
+  const touch=space<2.6&&!rival.dash&&!rival.slip&&a&&!a.bolt&&kind!=='stomp'&&
+    !['spear','vortex','fissure'].includes(kind)&&axisTo.dot(f)>.25?
+    smooth((dt+4)/4)*(1-smooth(dt/5)):0;
+  const plane=space*.5;
+  let tip;
+
   if(o.impact&&o.impact!==impact){impact=o.impact;vel.add(vec(o.hitX*.021,0,o.hitZ*.021))}
   spring.addScaledVector(acc,.027).addScaledVector(v,.002).addScaledVector(lean,-.135).multiplyScalar(.72);
   lean.add(spring).clampLength(0,.22);
@@ -192,6 +209,7 @@ function puppet(){
    base.lerp(anchor,.54*chamber);
    base.addScaledVector(f,.11*extension)
   }
+  limit(base,plane-.54);
   const sink=follow('sink',(a?.heavy||['wave','wheel','spin','stomp'].includes(kind)?.135:.088)*lead*(1-unwind),.26,.39);
   base.y=(earth?.437:air?.613:.543)-sink-.056*settle+.051*Math.abs(weight)*2+.047*Math.abs(turn)-.135*dip-.063*plant+.188*chamber
     -.06*(o.stun?1:0)+.016*breath;
@@ -207,6 +225,7 @@ function puppet(){
   const away=extension*(kind==='stomp'?.23:.39);
   spine.addScaledVector(f,-away-lean.dot(f)*extension);
   spine.y-=.12*extension;
+  limit(spine,plane-.52);
   const rest=(earth?.10:water?.49:air?.56:.36)+.055*Math.sin(breathPhase-.33);
   const engaged=follow('engaged',lead*(1-back),.23);
   const returning=follow('return',unwind*(1-back),gain);
@@ -217,6 +236,7 @@ function puppet(){
   const neck=add(spine,f,.05);neck.y+=.143;
   const head=add(add(neck,f,.055),recoil,.32);head.y+=.14;head.addScaledVector(evadeDir,.097*dip);
   head.addScaledVector(f,-.14*extension);
+  limit(head,plane-.46);
   const seg=[],dots=[],cloth=[],hands=[],boots=[],palms=[],elbows=[],knees=[],anchors=[];
   const stick=(p,q,r,color,profile=0)=>seg.push([p,q,r,color,profile]);
   const ball=(p,r,color)=>dots.push([p,r,color]);
@@ -246,6 +266,7 @@ function puppet(){
   };
   for(let j=0;j<2;j++){
    const sign=j*2-1,active=sign===hand,hip=add(base,ps,.137*sign),shoulder=add(spine,across,.305*sign);
+   limit(shoulder,plane-.29);
    const boot=feet[j].p.clone();
    if(fall){const down=add(add(base,f,.67),s,sign*.25);down.y=.08+flight*1.2;boot.lerp(down,fall)}
    const airborne=active&&kicking;
@@ -284,9 +305,17 @@ function puppet(){
    const toe=feet[j].yaw;
    const facing=vec(Math.cos(toe),feet[j].roll||0,Math.sin(toe));
    if(airborne)facing.lerp(line,chamber);
+   if(airborne&&touch){
+    const goal=add(start,axisTo,space-.68);goal.y=kind==='sweep'?.24:.88;
+    goal.sub(hip).clampLength(0,.93).add(hip);
+    boot.lerp(goal,touch);facing.lerp(axisTo,touch)
+   }
+   limit(boot,plane-.26+(airborne?touch*(plane-.42):0));
+   if(airborne)tip=add(boot,facing,.25);
    const pole=add(facing,s,sign*(earth?.65:.27));
    if(airborne)pole.lerp(add(add(vec(0,1,0),f,.65),s,sign*.12),chamber);
    const knee=joint(hip,boot,pole,.465);
+   limit(knee,plane-.135+(airborne?.17*touch:0));
    knees.push(knee);anchors.push(hip);
    stick(hip,knee,.163,'trouser',4);stick(knee,boot,.118,'shin',4);
    ball(knee,.119,'dark');
@@ -385,10 +414,18 @@ function puppet(){
    }
    if(o.stun)palm.addScaledVector(recoil,-.72);
    palm.addScaledVector(v,-.036*Math.abs(turn));
+   const reaching=active&&!kicking?touch:0;
+   if(reaching){
+    const goal=add(start,axisTo,space-.54);goal.y=.97;
+    palm.lerp(goal,reaching);normal.lerp(axisTo,reaching)
+   }
+   limit(palm,plane-.23+reaching*(plane-.31));
    const link=palm.clone().sub(shoulder).clampLength(.19,.836);
    palm.copy(add(shoulder,link));
    const elbow=joint(shoulder,palm,add(add(vec(0,-1,0),s,sign*.8+elbowDrive*.96),f,-.45*Math.abs(elbowDrive)),.423);
    if(kind==='elbow'&&active)elbow.lerp(add(shoulder,f,.45),snap);
+   limit(elbow,plane-.13+reaching*.15);
+   if(active&&!kicking)tip=kind==='elbow'?elbow:add(palm,axisTo,.105);
    elbows.push(elbow);
    stick(shoulder,elbow,.149,'coat',4);
    stick(mix(shoulder,elbow,.66),mix(shoulder,elbow,.77),.127,'trim');
@@ -450,7 +487,7 @@ function puppet(){
    for(let i=-1;i<=1;i++)stick(add(hair,s,.087*i),add(add(add(hair,s,.106*i),f,-.27+.067*Math.abs(i)),vec(0,.112,0)),.089,'hair',4)
   }else stick(add(hair,f,.167),add(hair,f,-.19),.046,'trim');
   tail(3,add(hair,f,-.16),.127,.49);
-  return points={spin,stamp,kickPhase,extension,chamber,rotationAngle,footYaw:feet.map(b=>b.yaw),torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
+  return points={tip,spin,stamp,kickPhase,extension,chamber,rotationAngle,footYaw:feet.map(b=>b.yaw),torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
  }
  return {update}
 }

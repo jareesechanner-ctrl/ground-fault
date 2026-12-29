@@ -8,7 +8,7 @@ function pair(d=1.05,el=0){
  g.units.forEach((o,i)=>{o.x=i?d/2:-d/2;o.z=0;o.h=i?Math.PI:0});
  return g
 }
-for(const [d,k] of [[1.04,'elbow'],[1.33,'sweep'],[1.8,'side']]){
+for(const [d,k] of [[1.04,'elbow'],[1.63,'sweep'],[1.8,'side']]){
  const g=pair(d);g.guard(1,true);g.order(0,'light');g.step();
  const a=g.units[0].action;
  assert.equal(a.kind,k);ticks(g,a.wind-1);assert.equal(g.units[1].hp,100);assert.ok(g.units[1].guard);
@@ -74,7 +74,7 @@ for(let i=0;i<4;i++){
 }
 {
  const g=match(1);g.order(0,'heavy');ticks(g,68);
- const [p,v]=g.units;assert.ok(Math.hypot(p.x-v.x,p.z-v.z)<1.28);
+ const [p,v]=g.units;assert.ok(Math.hypot(p.x-v.x,p.z-v.z)<1.56);
  g.order(0,'throw');ticks(g,17);assert.equal(g.msg,'Hip throw');
  console.log('Opening water pull into hip throw passed')
 }

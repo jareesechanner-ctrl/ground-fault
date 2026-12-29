@@ -68,7 +68,7 @@ for(let seed=1;seed<=8;seed++){
   s.step();
   for(const u of s.units){
    assert.ok(Math.hypot(u.x,u.y)<=s.radius+.0001);
-   assert.ok(u.chi>=0&&u.chi<=100&&u.grit>=0&&u.grit<=100)
+   assert.ok(u.chi>=0&&u.chi<=100&&u.grit>=0&&u.grit<=u.kit.guard)
   }
  }
  joins+=s.relays

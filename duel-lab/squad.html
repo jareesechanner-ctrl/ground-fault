@@ -24,6 +24,10 @@ meter{width:100%}.bar{height:5px;background:#24364d;border-radius:3px;margin:5px
 @media(max-width:880px){section{display:block}aside{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:14px}aside hr{display:none}#stage{height:clamp(315px,48dvh,520px)}}
 @media(max-width:590px){nav{gap:5px;grid-template-columns:repeat(6,1fr)}label{grid-column:span 2;letter-spacing:.65px}label:nth-child(n+4){grid-column:span 3}select,button,a{font-size:13px;padding:8px 6px}header{margin-bottom:10px}#play{min-width:65px}.controls{gap:5px}article,aside{padding:10px}.toolbar{top:6px;left:6px;right:6px}.toolbar>*{padding:6px}#orders button{min-height:37px}#feed p{font-size:12px}p{font-size:13px}#stage{height:clamp(300px,43dvh,410px)}}
 @media(max-height:500px) and (min-width:650px){main{padding-top:4px}header,nav{margin-bottom:5px}h1{font-size:18px}#stage{height:68dvh}aside{display:block}section{display:grid;grid-template-columns:1fr 210px}}
+nav{grid-template-columns:repeat(7,minmax(0,1fr))}nav label,nav select{min-width:0;width:100%}
+#specials{margin:8px 0 12px;color:#c3d9ee;font-size:12px;line-height:1.7}#specials b{color:var(--mint)}
+#member{width:100%;margin-bottom:4px}
+@media(max-width:980px){nav{grid-template-columns:repeat(12,1fr)}nav label:nth-child(-n+3){grid-column:span 4}nav label:nth-child(n+4){grid-column:span 3}select{font-size:12px;padding-left:4px}}
 </style></head><body>
 <main><header><div><b>Ground Fault / 09</b><h1>Squad Lab</h1></div><a href="index.html">Duel</a><button id="new">New seed</button></header>
 <nav></nav>
@@ -32,7 +36,7 @@ meter{width:100%}.bar{height:5px;background:#24364d;border-radius:3px;margin:5px
 <div class="toolbar"><span id="score"></span><span id="clock"></span><button id="hitboxes" aria-pressed="false">Hitboxes · H</button><button id="focus">Close view</button></div><div id="toast"></div></div>
 <div class="controls"><button id="play">Start</button><button id="speed">1×</button><button id="reset">Retry</button><button id="replay">Replay</button><input aria-label="Review fight" type="range" min="0" max="0" value="0" id="seek"></div>
 <article style="margin-top:9px"><small>Squad orders</small><div id="orders"></div><p id="help"></p></article>
-</div><aside><div><div id="side"><small>Selected fighter</small></div><h2 id="title"></h2><div id="bars"></div><p id="info"></p></div><hr><div><small>Exchanges</small><div id="feed"></div></div></aside>
+</div><aside><div><div id="side"><small>Selected fighter</small></div><h2 id="title"></h2><select aria-label="Selected fighter style" id="member"></select><div id="specials"></div><div id="bars"></div><p id="info"></p></div><hr><div><small>Exchanges</small><div id="feed"></div></div></aside>
 </section></main>
 <script src="three.min.js"></script>
-<script src="flow.js"></script><script src="exchange.js"></script><script src="movement.js"></script><script src="lab.js"></script></body></html>
+<script src="flow.js"></script><script src="roster.js"></script><script src="exchange.js"></script><script src="movement.js"></script><script src="lab.js"></script></body></html>
