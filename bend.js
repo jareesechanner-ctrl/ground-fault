@@ -634,10 +634,10 @@ function stepStreams(G, dt) {
 // a line bent in a close fight. pit.js decides who it hits; out here it is what you see, and what it does to the floor
 function showStreamHead(G, S, x, y, a) {
   if (!inb(G, x, y)) return; const t = at(G, x, y), id = t.y * G.w + t.x; if (S.tiles.has(id) || t.wall) return; S.tiles.add(id);
-  if (S.el === 'fire') { decal(G, 'scorch', x, y, a, .55); fxp(G, 'burst', x, y, { life: .35 }); if (t.ice > 0) { t.ice = 0; t.water = .6; } }
+  if (S.el === 'fire') { decal(G, 'scorch', x, y, a, .55); if (!globalThis.ELEM?.on) fxp(G, 'burst', x, y, { life: .35 }); if (t.ice > 0) { t.ice = 0; t.water = .6; } }
   else if (S.el === 'water') { if (t.fire > 0) { t.fire = 0; t.steam = Math.max(t.steam, .8); } }
   else if (S.el === 'earth') { decal(G, 'crack', x, y, a); fxp(G, 'dust', x, y, { life: .4 }); }
-  else { t.smoke *= .3; t.steam *= .3; fxp(G, 'whoosh', x, y, { life: .3, a }); }
+  else { t.smoke *= .3; t.steam *= .3; if (!globalThis.ELEM?.on) fxp(G, 'whoosh', x, y, { life: .3, a }); }
 }
 
 function applyStreamHead(G, S, x, y, a) {
