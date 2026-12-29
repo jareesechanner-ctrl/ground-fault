@@ -1,5 +1,5 @@
 // Ground Fault sparring engine. Fixed 40 Hz, metres, radians, seconds.
-function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill='Veteran',order='Counter',seed=91}={}){
+function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill='Veteran',order='Counter',directional=false,seed=91}={}){
   let state=seed;
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   const E=['Earth','Water','Air','Fire'],[a,b]=battle.split('v').map(Number);
@@ -76,7 +76,8 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     v.hp=Math.max(0,v.hp-power);v.balance=Math.max(0,v.balance-power*1.8);
     v.calm=Math.max(0,v.calm-power);v.hit=s.time;
     slide(v,A(u,v),push);effect(u,v,'impact');
-    if(!v.hp){pose(v,'Down',999);note(v,'goes down');v.attack=null;return}
+    if(!v.hp){pose(v,'Down',999);note(v,'goes down');v.attack=null;v.form=null;return}
+    if(v.form){v.form=null;v.exposed=s.time+.38}
     if(v.balance<5){pose(v,'Stagger',1.35);v.balance=34;v.attack=null;note(v,'loses footing')}
     else{note(u,why);if(!v.attack)pose(v,'Reel',.34)}
   }
@@ -104,6 +105,110 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     }
     pose(u,'Cast',.44);return true
   }
+  // Directions are presented from the defender's point of view.
+  const lanes=['Left','Top','Right'],shots=[];
+  Object.assign(s,{shots,input,manual:false});
+  if(directional)for(const o of units)Object.assign(o,{lane:'Top',magic:.55+.045*o.id,parry:-1,lock:0,exposed:0,grace:0});
+  function charge(o,v,lane){
+    const h=A(o,v),drive=o.dir==null?0:Math.max(0,Math.cos(o.dir-h));
+    o.h=h;o.energy-=19;o.magic=s.time+3.4;
+    o.form={lane,drive,target:v.id,h};pose(o,'Shape',lane==='Top'?.93:.78);
+    note(o,'winds up · '+lane)
+  }
+  function input(key){
+    const o=units[0],t=s.time;
+    if(!directional||!o.hp||s.result)return false;
+    if(key==='Auto'){s.manual=false;return true}
+    if(key==='Manual'){s.manual=true;return true}
+    if((o.lock>t&&key!=='Cast')||o.exposed>t||o.attack||['Stagger','Reel','Kick','Strike','Cast'].includes(o.pose)&&t<o.until)return false;
+    if(lanes.includes(key)){
+      if(o.form){
+        if(o.energy<6||o.form.lane===key||o.until-t<.27||o.form.shifted)return false;
+        o.energy-=6;o.form={...o.form,lane:key,shifted:true};o.until=t+.38;
+        note(o,'shifts to '+key);return true
+      }
+      if(o.energy<5)return false;
+      s.manual=true;o.lane=key;o.parry=t+.38;o.lock=t+.46;o.energy-=5;return true
+    }
+    if(o.form)return false;
+    if(key==='Cast'){
+      const v=units.filter(v=>v.hp&&v.side&&clear(o,v)).sort((a,b)=>D(o,a)-D(o,b))[0];
+      if(!v||o.magic>t||o.energy<20)return false;
+      s.manual=true;charge(o,v,o.lane);return true
+    }
+    if(o.energy<13)return false;
+    const h=o.h+(key==='Slip L'?-1:1)*Math.PI/2;
+    const start={...o};for(let i=0;i<9;i++)slide(o,h,.17);
+    if(D(start,o)<.1)return false;
+    o.energy-=13;o.lock=t+.48;o.dir=null;pose(o,'Evade',.34);effect(start,o,'gust');return true
+  }
+  function release(u){
+    const {lane,h,drive,target}=u.form;
+    u.form=null;pose(u,'Cast',.36);u.dir=null;
+    if(u.el==='Earth'&&lane==='Top'&&cast(u,units[target])){u.energy+=18;u.magic=s.time+3.4;return}
+    u.magic=s.time+3.4;const side=lanes.indexOf(lane)-1;
+    shots.push({...shift(u,h,.38),lane,owner:u.id,el:u.el,h:h-side*.23,curve:side*.46,
+      speed:(u.el==='Air'?6.3:4.55)+drive*1.6,d:0,reach:5.35+drive*1.8,
+      force:1+drive*.43,r:side?.52:.29,reflected:false});
+    note(u,'releases · '+lane)
+  }
+  function disperse(q){
+    q.dead=true;effect(q,q,'spray')
+  }
+  function miss(q){
+    disperse(q);const u=units[q.owner];
+    if(u.hp&&!q.reflected){u.energy=Math.max(0,u.energy-9);u.exposed=s.time+.68;note(u,'overextends · open')}
+  }
+  function projectiles(){
+    for(const q of shots){
+      if(q.dead)continue;
+      const step=q.speed*dt;
+      q.h+=q.curve*step/q.reach;
+      Object.assign(q,shift(q,q.h,step));q.d+=step;
+      if(q.d>q.reach){miss(q);continue}
+      if(blocked(q,.12)){
+        const w=walls.find(w=>Math.abs(q.x-w.x)<w.w/2+.12&&Math.abs(q.y-w.y)<w.h/2+.12);
+        if(w&&isFinite(w.end)&&q.force>1.29){w.end=s.time;note(units[q.owner],'breaks the divider')}
+        if(w)disperse(q);else miss(q);continue
+      }
+      for(const p of shots){
+        if(q===p||p.dead||p.owner===q.owner||D(p,q)>p.r+q.r)continue;
+        const water=[p,q].find(x=>x.el==='Water'),fire=[p,q].find(x=>x.el==='Fire');
+        if(water&&fire){
+          const strong=water.speed*water.force>=fire.speed*fire.force?water:fire;
+          disperse(strong===fire?water:fire);strong.force*=.62;
+          note(units[strong.owner],strong===water?'extinguishes flame':'vaporises the wave')
+        }else if(p.el==='Air'||q.el==='Air'){
+          const other=p.el==='Air'?q:p;other.h+=1.14;other.force*=.7;disperse(other===q?p:q)
+        }else{disperse(q);disperse(p)}
+        break
+      }
+      if(q.dead)continue;
+      const v=units.find(o=>o.hp&&o.id!==q.owner&&D(o,q)<q.r+.34&&clear(o,q));
+      if(!v)continue;
+      const u=units[q.owner],t=s.time,auto=v.id!==0||!s.manual;
+      const facing=Math.abs(diff(q.h+Math.PI,v.h))<1.43;
+      const guard=facing&&v.exposed<=t&&!v.attack&&!v.form&&v.energy>=6&&v.balance>6&&
+        (v.until<=t||['Guard','Evade'].includes(v.pose));
+      if(auto&&guard&&rand()<.28+v.talent*.52){v.lane=q.lane;v.parry=rand()<v.talent*.45?t+.04:-1}
+      if(guard&&v.lane===q.lane){
+        v.energy-=6;pose(v,'Guard',.24);
+        if(v.parry>=t&&!q.reflected){
+          q.owner=v.id;q.reflected=true;q.h=A(v,u);q.curve=0;q.d=0;q.speed*=1.18;
+          v.parry=-1;v.lock=t+.32;effect(v,v,'parry');note(v,'redirects · '+q.lane);
+        }else{
+          v.balance=Math.max(0,v.balance-18*q.force);disperse(q);note(v,'guards · '+q.lane)
+        }
+      }else{
+        const moving=v.dir!=null&&v.until<=t;
+        v.form=null;v.attack=null;disperse(q);
+        const force=q.force*(moving?1.29:1);
+        v.balance=Math.max(0,v.balance-force*9);
+        damage(u,v,Math.ceil(14*q.force),Math.min(1.2,force*.68),q.reflected?'returns the cast':moving?'catches a step':'breaks through · '+q.lane)
+      }
+    }
+    for(let i=shots.length-1;i>=0;i--)if(shots[i].dead)shots.splice(i,1)
+  }
   function resolve(u){
     const m=u.attack;u.attack=null;
     if(m.fake){pose(u,'Reset',.25);note(u,'feints');return}
@@ -112,7 +217,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     const v=units.filter(o=>o.hp&&o!==u&&D(u,o)<=m.reach&&Math.abs(diff(A(u,o),u.h))<.64&&clear(u,o)).sort((x,y)=>D(u,x)-D(u,y))[0];
     if(!v){note(u,'misses and recovers');u.cool+=.36;return}
     const angle=Math.abs(diff(A(v,u),v.h)),front=angle<1.13;
-    const ready=!v.attack&&!['Stagger','Reel','Kick','Strike','Cast'].includes(v.pose)&&v.energy>9&&v.balance>9;
+    const ready=!(v.exposed>s.time)&&!v.form&&!v.attack&&!['Stagger','Reel','Kick','Strike','Cast'].includes(v.pose)&&v.energy>9&&v.balance>9;
     const counter=!v.side&&s.order==='Counter';
     const chance=(front?.46:angle<2.22?.14:0)*(.75+v.talent*.97)*(.55+.0045*v.calm)+(front&&counter?.16:0);
     if(ready&&s.time>v.guard&&rand()<chance){
@@ -146,6 +251,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     u.energy=Math.min(100,u.energy+dt*(u.attack?0:u.pose==='Reset'?19:10));
     u.balance=Math.min(100,u.balance+dt*(t-u.hit>.85?12:1));
     u.calm=Math.min(100,Math.max(0,u.calm+dt*(near.some(v=>Math.abs(diff(A(u,v),u.h))>2.1)?-17:6)));
+    if(u.form){if(t>=u.until)release(u);return}
     if(u.attack){if(t>=u.until)resolve(u);return}
     if(t<u.until)return;
     const reply=units[u.reply];u.reply=null;
@@ -164,12 +270,15 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     u.role=u.side?['Duel','Flank','Support','Cut off'][Math.min(rank,3)]:escape?'Escape':near.length>1?'Surrounded':order;
     const turn=(2.3+u.talent*3.6)*dt;
     if(counter)u.h=h;else u.h+=Math.max(-turn,Math.min(turn,diff(h,u.h)));
-    if(!escape&&!counter&&u.magic<t&&u.energy>33&&u.el!=='Water'&&clear(u,v)&&
+    if(directional&&!escape&&!counter&&!(s.manual&&u.id===0)&&t>=u.magic&&u.energy>29&&d<6.8&&d>1.08&&clear(u,v)&&Math.abs(diff(h,u.h))<.55){
+      charge(u,v,lanes[Math.floor(rand()*3)]);return
+    }
+    if(!directional&&!escape&&!counter&&u.magic<t&&u.energy>33&&u.el!=='Water'&&clear(u,v)&&
       (u.el==='Earth'?d>2.05&&d<3.65&&(floor!=='Gate'||Math.abs(u.x)>2.2):u.el==='Fire'?d<2.12:d<1.6&&near.length>1)&&cast(u,v))return;
     const attackable=d<(counter?1.85:1.54)&&Math.abs(diff(h,u.h))<.38&&clear(u,v);
     const wait=order==='Counter'&&!counter&&t-u.hit>1&&t%3.2<1.65;
     const crowded=u.side&&rank>0&&others.some(o=>Math.abs(diff(A(v,o),A(v,u)))<.99&&(o.attack||D(o,v)<1.5));
-    if(!crowded&&!escape&&attackable&&(enough||(counter&&u.energy>10))&&t>=u.cool&&!wait){
+    if(!(u.id===0&&s.manual&&(foes.some(o=>o.form?.target===0)||shots.some(q=>q.owner!==0&&D(q,u)<3)||u.lock>t))&&!crowded&&!escape&&attackable&&(enough||(counter&&u.energy>10))&&t>=u.cool&&!wait){
       const heavy=!counter&&rand()<(v.balance<48?.8:.35),fake=!counter&&rand()<.12;
       const wind=counter?.12:heavy?.63:fake?.24:.36;
       u.attack={heavy,fake,counter,reach:counter?1.97:heavy?1.84:1.65};u.attacks++;
@@ -226,6 +335,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     s.time+=dt;
     for(let i=walls.length-1;i>=0;i--)if(walls[i].end<s.time)walls.splice(i,1);
     while(fx.length&&s.time-fx[0].t>.5)fx.shift();
+    if(directional)projectiles();
     const living=units.filter(o=>o.hp);
     s.focus=living.filter(u=>u.side).sort((x,y)=>x.hp-y.hp)[0]?.id;
     for(const u of living)if(u.hp)think(u);

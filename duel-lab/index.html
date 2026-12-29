@@ -24,6 +24,12 @@ meter{width:100%}.bar{height:5px;background:#24364d;border-radius:3px;margin:5px
 @media(max-width:880px){section{display:block}aside{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:14px}aside hr{display:none}#stage{height:clamp(315px,48dvh,520px)}}
 @media(max-width:590px){nav{gap:5px;grid-template-columns:repeat(6,1fr)}label{grid-column:span 2;letter-spacing:.65px}label:nth-child(n+4){grid-column:span 3}select,button,a{font-size:13px;padding:8px 6px}header{margin-bottom:10px}#play{min-width:65px}.controls{gap:5px}article,aside{padding:10px}.toolbar{top:6px;left:6px;right:6px}.toolbar>*{padding:6px}#orders button{min-height:37px}#feed p{font-size:12px}p{font-size:13px}#stage{height:clamp(300px,43dvh,410px)}}
 @media(max-height:500px) and (min-width:650px){main{padding-top:4px}header,nav{margin-bottom:5px}h1{font-size:18px}#stage{height:68dvh}aside{display:block}section{display:grid;grid-template-columns:1fr 210px}}
+#hands{margin-top:8px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#hands button{flex:auto;font-size:13px;padding:10px 6px}
+#hands .warn{box-shadow:inset 0 0 0 2px #ffbe64}
+#incoming{font-weight:700;color:#ffd084;font-size:13px;margin:7px 0}
+#hands[hidden]{display:none}
+@media(max-width:590px){#hands button{font-size:12px;min-width:20%;padding:9px 3px}}
 </style></head><body>
 <main><header><div><b>Ground Fault / 09</b><h1>Duel Lab</h1></div><button id="new">New seed</button></header>
 <nav></nav>
@@ -31,7 +37,10 @@ meter{width:100%}.bar{height:5px;background:#24364d;border-radius:3px;margin:5px
 <div id="stage"><canvas id="scene"></canvas><canvas id="hud"></canvas>
 <div class="toolbar"><span id="score"></span><span id="clock"></span><button id="focus">Close view</button></div><div id="toast"></div></div>
 <div class="controls"><button id="play">Start</button><button id="speed">1×</button><button id="reset">Retry</button><button id="replay">Replay</button><input aria-label="Review fight" type="range" min="0" max="0" value="0" id="seek"></div>
-<article><small>Squad orders</small><div id="orders"></div><p id="help"></p></article>
+<article><div class="row"><small style="flex:1">Lead fighter</small><button id="mode">Directional</button></div>
+<div id="hands"><button>Auto</button><button>Left</button><button>Top</button><button>Right</button><button>Slip L</button><button>Cast</button><button>Slip R</button></div><p id="incoming"></p>
+<p id="guide">Tap a direction to take control. Match the incoming lane just before impact to redirect. Switch lanes during a wind-up to feint.</p>
+</article><article style="margin-top:9px"><small>Squad orders</small><div id="orders"></div><p id="help"></p></article>
 </div><aside><div><div id="side"><small>Selected fighter</small></div><h2 id="title"></h2><div id="bars"></div><p id="info"></p></div><hr><div><small>Exchanges</small><div id="feed"></div></div></aside>
 </section></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
