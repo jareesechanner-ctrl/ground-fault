@@ -21,6 +21,7 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `story.js` | Story scenes, choices, endings, contracts, recruits, two campaign maps |
 | `saga.js`, `arcs.js`, `spar.js` | The family story, a different version for each Chief element, and the fight with Maren |
 | `chief.js` | Which of the Chief's lines are spoken, and which face goes with each one |
+| `bell.js` | Connie Bell: her scenes, the night she is paid to stop you, hiring her |
 | `look.css` | Colours, type and layout for every screen |
 | `port.js`, `recon.js` | City map tab, and what the briefing shows you before a job |
 | `banter.js` | What people shout, chat about and say at supper |
