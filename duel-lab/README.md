@@ -34,3 +34,9 @@ Run these from the duel-lab directory with Node, without installing packages.
 - node test.cjs --balance runs squad match checks and compares 20 seeds per terrain and team size with Earth on Counter against a Fire-led team.
 
 No changes to the campaign or Dry Dock are required.
+
+## Elemental styles
+
+Each style has its own idle posture, turn/spacing preferences and cast signature. Water gathers a looping wave; Fire uses ranged spears and close crescents; Earth sends a fissure that raises short-lived projectile-blocking pillars; Air grows a curved vortex. Squad Lab runs a lower-resolution shared current field at 20 Hz and stores reduced-rate dye snapshots for replay. Allies can still be hit if they step into a live cast; squad casters check their lane before winding up and again before release.
+
+Run `node elemental.test.cjs` for targeted signature, cover and silhouette checks.

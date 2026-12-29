@@ -28,7 +28,7 @@ function reset(start=false){
  }
  const el=G.units[0].el;
  $('#badge').textContent=Arts[el].toUpperCase();
- $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1, 2, 4, 5, 6.':G.mode===2?'Both fighters are CPU controlled.':Arts[el]+' · '+['Pull them in, then throw.','Scorch their guard with a turning kick.','Spin them away to make space.','Stomp to knock them off their feet.'][el];
+ $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1, 2, 4, 5, 6.':G.mode===2?'Both fighters are CPU controlled.':Arts[el]+' · '+['Tai Chi · flowing hands and pulling waves.','Northern Shaolin · flame spears at range, crescents up close.','Baguazhang · circular steps and expanding vortices.','Hung Gar · rooted stance and seismic stone cover.'][el];
  project()
 }
 function clear(){keys.clear();touch.fill(0);stick.firstElementChild.style.transform='none'}

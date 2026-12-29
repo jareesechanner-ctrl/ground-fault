@@ -92,6 +92,7 @@ const obstacles=Array.from({length:12},()=>{
  mesh(root,'#293f55',0,1.02,0,.91,.06,.91);mesh(root,'#ffbc54',0,.85,0,1.015,.05,1.015);return root
 });
 const models=[];
+const dyeCanvas=document.createElement('canvas');dyeCanvas.width=dyeCanvas.height=36;const dyeCtx=dyeCanvas.getContext('2d'),dyePixels=dyeCtx.createImageData(36,36);let shownDye=null;
 const shade=new T.MeshBasicMaterial({color:0x040b16,transparent:true,opacity:.42,depthWrite:false});
 const shadows=Array.from({length:8},()=>{
  const m=new T.Mesh(new T.CircleGeometry(.48,24),shade);world.add(m);m.rotation.x=-pi/2;return m
@@ -107,10 +108,10 @@ function body(el){
     const f=frames[j],u=f.units[id],prev=frames[Math.max(0,j-1)].units[id];
     const k=u.pose,age=Math.max(0,(f.time-u.start)*60||0),wind=(u.until-u.start)*60;
     const loading=u.attack||u.form;
-    const kind=u.attack?.kind||u.lastMove||'side',hand=u.sign;
+    const kind=u.form?.kind||u.attack?.kind||u.lastMove||'side',hand=u.sign;
     let action=null;
-    if(loading)action={age,wind,end:wind+20,kind,hand,kick:!['wave','elbow'].includes(kind)};
-    if(['Kick','Strike','Cast'].includes(k))action={age:18+age,wind:18,end:18+wind,kind,hand,kick:!['wave','elbow'].includes(kind)};
+    if(loading)action={age,wind,end:wind+20,kind,hand,kick:['wheel','spin','stomp','sweep','side'].includes(kind)};
+    if(['Kick','Strike','Cast'].includes(k))action={age:18+age,wind:18,end:18+wind,kind,hand,kick:['wheel','spin','stomp','sweep','side'].includes(kind)};
     const vx=Math.max(-7,Math.min(7,(u.x-prev.x)*40)),vz=Math.max(-7,Math.min(7,(u.y-prev.y)*40));
     return rig.update({el:['Water','Fire','Air','Earth'].indexOf(el),x:u.x,z:u.y,h:u.h,vx,vz,hitX:vx,hitZ:vz,
       impact:u.hit>0?u.hit:0,action,dash:k==='Evade',guard:k==='Guard',stun:k==='Stagger'||k==='Reel'},j,40)
@@ -180,9 +181,12 @@ function draw(){
    const model=models[i]??=body(u.el);model.root.visible=true;poses[u.id]=model.animate(u,t)
  }
  gl.render(world,camera);ctx.clearRect(0,0,W,H);
+ if(f.dye){if(shownDye!==f.dye){dyePixels.data.set(f.dye);dyeCtx.putImageData(dyePixels,0,0);shownDye=f.dye}
+   const p=xy(-7,-7,.01),q=xy(7,-7,.01),r=xy(-7,7,.01);ctx.save();ctx.globalAlpha=.30;ctx.transform((q[0]-p[0])/36,(q[1]-p[1])/36,(r[0]-p[0])/36,(r[1]-p[1])/36,p[0],p[1]);ctx.drawImage(dyeCanvas,0,0);ctx.restore()}
  if(f.point)arc(f.point,.35,0,pi*2,team[0],3);
  for(const u of f.units)if(u.hp){
    const c=team[u.side];
+   arc(u,.59,0,2*pi,tint[u.el]+'77',2);
    arc(u,.55,0,2*pi,c+'99',1.6);
    arc(u,.56,u.h-1.13,u.h+1.13,c,3);
    if(u.id===selected){
@@ -197,15 +201,20 @@ function draw(){
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,pi*2);ctx.fill()
  }
  for(const u of f.units)if(u.hp){
-   const p=poses[u.id];channel(ctx,p,xy,px,tint[u.el],cursor,(u.form?1:.49)*Math.min(1,p.coil+p.snap))
+   const p=poses[u.id];if(u.el==='Water'&&u.form){for(let j=0;j<2;j++)arc(u,.78+j*.13,t*7+j*pi,t*7+j*pi+2.5,tint.Water,3)}channel(ctx,p,xy,px,tint[u.el],cursor,(u.form?1:.49)*Math.min(1,p.coil+p.snap))
  }
  for(const q of f.shots){
    const c=tint[q.el],h=q.h;
    const [x,y]=xy(q.x,q.y,.88);
-   if(q.el==='Earth'){
+   if(q.kind==='fissure'){
+     ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();for(let j=0;j<7;j++){const a=j*.14,off=j%2?.11:-.11;ctx.lineTo(...xy(q.x-Math.cos(h)*a-Math.sin(h)*off,q.y-Math.sin(h)*a+Math.cos(h)*off,.04))}ctx.stroke();
      ctx.save();ctx.translate(x,y);ctx.rotate(t*8);ctx.fillStyle='#ae6f37';ctx.strokeStyle=c;ctx.lineWidth=3;
      ctx.beginPath();for(let j=0;j<6;j++)ctx.lineTo(px*.28*Math.cos(j*pi/3),px*.23*Math.sin(j*pi/3));
      ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
+   }else if(q.kind==='vortex'){
+     for(let j=0;j<3;j++)arc(q,q.r-j*.12,t*6+j*2,t*6+j*2+4,c,Math.max(1,px*.06));light(x,y,.43*px,c);
+   }else if(q.kind==='spear'){
+     ctx.lineCap='round';ctx.strokeStyle=c;ctx.lineWidth=Math.max(3,px*.16);ctx.beginPath();ctx.moveTo(...xy(q.x-Math.cos(h)*1.25,q.y-Math.sin(h)*1.25,.88));ctx.lineTo(x,y);ctx.stroke();ctx.strokeStyle='#fff7af';ctx.lineWidth=Math.max(1,px*.045);ctx.stroke();light(x,y,.27*px,c);
    }else{
      for(let j=8;j>=0;j--){
        const d=-j*.092;
@@ -224,6 +233,8 @@ function draw(){
    const p=(t-e.t)*2,[x,y]=xy(e.tx,e.ty,.8),c=tint[e.el];
    ctx.globalAlpha=1-p;ctx.strokeStyle=c;ctx.lineWidth=3;
    if(e.k==='parry'||e.k==='spray'){light(x,y,px*(.6+p),e.k==='parry'?'#fff4c1':c);arc(e,.26+p,0,pi*2,c,3)}
+   else if(e.k==='dust'){arc(e,.18+p*.7,0,pi*2,'#c8a878',2)}
+   else if(e.k==='fissure'||e.k==='vortex'||e.k==='sweep'){arc({x:e.tx,y:e.ty},.3+p*.9,0,pi*2,c,3)}
    else if(e.k==='burst'){arc(e,2.5*p,0,2*pi,c,6);arc(e,2*p,0,2*pi,'#ffcf72',2)}
    else if(e.k==='gust'){ctx.beginPath();ctx.moveTo(...xy(e.x,e.y,.6));ctx.lineTo(x,y);ctx.stroke()}
    else for(let j=0;j<9;j++){
@@ -274,8 +285,9 @@ function draw(){
  }
 }
 function save(replace=false){
- const {units,walls,fx,events,time,result,order,point,shots}=game;
- frames[replace?frames.length-1:frames.length]={shots:shots.map(q=>({...q})),units:units.map(o=>({...o})),walls:walls.slice(),fx:fx.slice(),events:events.slice(),time,result,order,point};
+ const {units,walls,fx,events,time,result,order,point,shots,flow}=game;
+ const i=replace?Math.max(0,frames.length-1):frames.length;let dye=frames[i-1]?.dye;if(!dye||i%4===0){dye=new Uint8ClampedArray(36*36*4);flow.pixels(dye)}
+ frames[replace?frames.length-1:frames.length]={dye,shots:shots.map(q=>({...q})),units:units.map(o=>({...o})),walls:walls.map(w=>({...w})),fx:fx.slice(),events:events.slice(),time,result,order,point};
  cursor=frames.length-1
 }
 function reset(){

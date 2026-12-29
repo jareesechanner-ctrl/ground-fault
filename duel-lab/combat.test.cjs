@@ -80,8 +80,10 @@ for(let i=0;i<4;i++){
 }
 for(const hand of [-1,1])for(const kind of ['wave','wheel','spin']){
  const o={x:0,z:0,h:0,el:kind==='spin'?2:0,vx:0,vz:0},rig=puppet(),idle=rig.update(o,0);
- assert.ok(idle.base.y<.6&&idle.boots[0].distanceTo(idle.boots[1])>1);
- assert.ok(idle.hands[0].x>.75&&idle.hands[1].y<idle.spine.y-.25);
+ assert.ok(idle.boots[0].distanceTo(idle.boots[1])>1);
+ assert.ok(kind==='spin'?idle.base.y>.6:idle.base.y<.6);
+ if(kind==='spin')assert.ok(idle.hands.every(v=>v.y>idle.spine.y-.15));
+ else assert.ok(idle.hands[0].x>.75&&idle.hands[1].y<idle.spine.y-.25);
  const paths=[[],[]],motion=[];
  for(let age=1;age<=44;age++){
   o.action={age,wind:24,end:47,hand,kind,kick:kind!=='wave'};

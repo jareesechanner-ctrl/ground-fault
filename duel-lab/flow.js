@@ -1,8 +1,8 @@
 // Arena spans 14 metres. Semi-Lagrangian advection + pressure projection.
 // Four dye fields travel in the same incompressible velocity field.
 class Currents {
- constructor(n=96){
-  this.n=n;this.scale=(n-3)/14;this.tick=0;
+ constructor(n=96,hz=30){
+  this.n=n;this.hz=hz;this.scale=(n-3)/14;this.tick=0;
   const field=()=>new Float32Array(n*n);
   this.f=Array.from({length:6},field);this.spare=Array.from({length:6},field);
   this.div=field();this.p=field();this.q=field();this.steam=[];
@@ -26,7 +26,7 @@ class Currents {
   }
  }
  step(){
-  const n=this.n,f=this.f,b=this.spare,g=this.scale/30,end=n-1.01;
+  const n=this.n,f=this.f,b=this.spare,g=this.scale/this.hz,end=n-1.01;
   const [u,v]=f,decay=[.955,.955,.972,.935,.923,.948];
   for(let y=1;y<n-1;y++)for(let x=1,i=y*n+1;x<n-1;x++,i++){
    const X=Math.max(.01,Math.min(end,x-u[i]*g)),Y=Math.max(.01,Math.min(end,y-v[i]*g));

@@ -14,7 +14,7 @@ function match(mode=0,types=[0,1],seed=421){
   parry:0,queued:null,think:8,circle:id?1:-1,plan:'Read',hitX:0,hitZ:0,phase:'Ready',
   scorch:0,impact:0
  }));
- const shots=[],fx=[],G={units,flow,shots,fx,t:0,trauma:0,msg:'',expires:0,result:'',step,order,mode};
+ const shots=[],fx=[],walls=[],G={units,flow,shots,fx,walls,t:0,trauma:0,msg:'',expires:0,result:'',step,order,mode};
  G.poses=units.map((o,i)=>rigs[i].update(o,0));
  function event(text){G.msg=text;G.expires=G.t+52}
  function flash(x,z,el,kind='hit'){
@@ -28,6 +28,7 @@ function match(mode=0,types=[0,1],seed=421){
  function intent(o,v){
   if(o.st<22)o.rest=true;else if(o.st>58)o.rest=false;
   const d=distance(o,v),a=v.action,low=o.rest;
+  const preferred=[2.05,1.42,2.48,2.65][o.el];
   if(o.think--<=0){
    o.think=6+(rand()*7|0);
    if(rand()<.17)o.circle*=-1;
@@ -47,8 +48,8 @@ function match(mode=0,types=[0,1],seed=421){
     else if(d>1.93&&d<5.8&&rand()<.32&&o.st>36)order(o.id,'heavy')
    }
   }
-  const h=yaw(o,v),advance=low?-.9:o.plan==='Read'?0:d>1.39?1:d<1.08?-.68:0;
-  const side=o.circle*(o.plan==='Read'?1:d>2?.36:.65);
+  const h=yaw(o,v),advance=low?-.9:o.plan==='Read'?0:d>preferred+.18?1:d<preferred-.38?-.68:0;
+  const side=o.circle*(o.plan==='Read'?1:[.66,.30,1.22,.14][o.el]);
   o.dx=advance*Math.cos(h)-side*Math.sin(h);o.dz=advance*Math.sin(h)+side*Math.cos(h);
   if(low&&(d>1.88||o.st<12||Math.abs(o.x)>5.1||Math.abs(o.z)>3.95)){o.dx=0;o.dz=0;return}
   if(Math.abs(o.x)>5.35)o.dx=-Math.sign(o.x);
@@ -89,8 +90,8 @@ function match(mode=0,types=[0,1],seed=421){
   const drive=cap((o.vx*Math.cos(o.h)+o.vz*Math.sin(o.h))/3,0,1);
   o.st-=cost;
   const range=distance(o,v);
-  const kind=heavy?['wave','wheel','spin','stomp'][o.el]:grab?'reap':range<1.18?'elbow':range<1.55?'sweep':'side';
-  const name=heavy?Arts[o.el]:{elbow:'Rising elbow',sweep:'Low sweep',side:'Side kick',reap:'Hip throw'}[kind];
+  const kind=heavy?['wave',range>2.2?'spear':'wheel',range>2.4?'vortex':'spin',range>2.2?'fissure':'stomp'][o.el]:grab?'reap':range<1.18?'elbow':range<1.55?'sweep':'side';
+  const name=heavy?({spear:'Flame spear',vortex:'Wind vortex',fissure:'Seismic fissure'}[kind]||Arts[o.el]):{elbow:'Rising elbow',sweep:'Low sweep',side:'Side kick',reap:'Hip throw'}[kind];
   const wind=heavy?[21,24,23,29][o.el]:grab?17:kind==='elbow'?10:kind==='sweep'?14:18;
   const kick=['wheel','spin','stomp','sweep','side'].includes(kind);
   const cross=-Math.sin(o.h)*o.vx+Math.cos(o.h)*o.vz;
@@ -104,7 +105,7 @@ function match(mode=0,types=[0,1],seed=421){
    v.action=null;v.parry=0;v.guard=8;v.lock=8;v.st=Math.min(100,v.st+8);
    G.trauma=.52;event(q?'Redirect':'Reversal');flash(v.x,v.z,v.el,'parry');
    if(q&&q.bounce<2){
-     q.bounce++;q.owner=v.id;q.h=yaw(v,o);q.speed*=1.14;q.life=55;q.power*=1.12;
+     q.bounce++;q.owner=v.id;q.h=yaw(v,o);q.curve=0;q.speed*=1.14;q.life=55;q.power*=1.12;
      q.x=v.x+Math.cos(q.h)*.65;q.z=v.z+Math.sin(q.h)*.65;return 'return'
    }
    o.open=25;o.action=null;o.parry=0;
@@ -156,10 +157,12 @@ function match(mode=0,types=[0,1],seed=421){
     flow.splash(o.x+c*.84,o.z+s*.84,c*1.45-s*.85,s*1.45+c*.85,o.el,heavy?.6:.18,.47)
   }
   if(!a.kick)fx.push({x:o.x,z:o.z,h,sweep,el:o.el,t:G.t,kind:'ribbon',r:reach*.84});
+  if(kind==='wheel'||kind==='spin')fx.push({x:o.x,z:o.z,h,el:o.el,t:G.t,kind:kind==='wheel'?'crescent':'vortex',r:reach*.84});
   if(hit&&!v.dash){a.hit=true;impact(o,v,a)}
   else if(heavy){
-   shots.push({x,z,h,owner:o.id,el:o.el,life:[53,42,39,54][o.el],speed:[6.5,8.1,9.4,5.7][o.el]+drive*2.3,power:1+drive*.43,
-    bounce:0,r:[.69,.41,.84,.48][o.el]})
+   const signature=['wave',kind==='spear'?'spear':'crescent','vortex','fissure'][o.el];
+   shots.push({x,z,h,baseH:h,owner:o.id,el:o.el,kind:signature,age:0,life:[53,42,39,54][o.el],speed:[6.5,kind==='spear'?11.2:8.1,7.4,5.7][o.el]+drive*2.3,power:1+drive*.43,
+    curve:[o.turn*.30,0,o.turn*.66,0][o.el],bounce:0,r:[.69,kind==='spear'?.24:.81,.44,.48][o.el]})
   }else{
    o.open=kind==='reap'?30:16;o.st=Math.max(0,o.st-4);event('Miss · exposed')
   }
@@ -168,8 +171,14 @@ function match(mode=0,types=[0,1],seed=421){
   for(const q of shots){
    if(q.dead)continue;
 
+   q.age=(q.age||0)+1;
+   q.h+=(q.curve||0)*Math.cos(q.age*.105)*.10;
+   if(q.el===2)q.r=Math.min(1.03,q.r+.018);
    const dx=Math.cos(q.h),dz=Math.sin(q.h);
    q.x+=dx*q.speed/60;q.z+=dz*q.speed/60;
+   if(walls.some(w=>Math.hypot(q.x-w.x,q.z-w.z)<w.r+q.r&&(q.kind!=='fissure'||w.owner!==q.owner))){q.dead=true;flash(q.x,q.z,3,'parry');event('Stone cover blocks cast');continue}
+   if(q.el===3&&q.age%11===0&&walls.length<6&&units.every(o=>distance(o,q)>1.03)&&walls.every(w=>distance(w,q)>.78)){walls.push({x:q.x,z:q.z,r:.38,owner:q.owner,end:G.t+112});flash(q.x,q.z,3,'stone')}
+   if(q.el===2)for(let j=0;j<8;j++){const a=j*Math.PI/4;flow.splash(q.x+Math.cos(a)*q.r,q.z+Math.sin(a)*q.r,Math.cos(a)*2.2,Math.sin(a)*2.2,2,.18,.34)}
    flow.splash(q.x,q.z,dx*2.7,dz*2.7,q.el,.72,q.r+.34);
    const o=units[q.owner],v=units[1-q.owner];
    for(const p of shots)if(p!==q&&!p.dead&&p.owner!==q.owner&&distance(q,p)<q.r+p.r){
@@ -227,7 +236,9 @@ function match(mode=0,types=[0,1],seed=421){
   }
   if(!a&&!o.stun)o.h+=cap(delta(yaw(o,v),o.h),-.19,.19);
   if(a&&!a.kick&&a.age===a.wind-3){o.vx+=Math.cos(a.h)*3.4;o.vz+=Math.sin(a.h)*3.4}
+  const ox=o.x,oz=o.z;
   o.x+=o.vx/60;o.z+=o.vz/60;
+  for(const b of walls){const d=distance(o,b);if(d<b.r+.39){const h=yaw(b,o);o.x=b.x+Math.cos(h)*(b.r+.39);o.z=b.z+Math.sin(h)*(b.r+.39);if(distance(o,b)<.1){o.x=ox;o.z=oz}}}
   if(len>.01&&!a&&!o.stun&&!o.dash)o.st=Math.max(0,o.st-.052*Math.min(1,len));
   if(!a&&!o.dash&&!o.stun&&!o.open&&!o.guard&&len<.01)o.st=Math.min(100,o.st+.39);
   if(G.t%2===0&&Math.hypot(o.vx,o.vz)>.42)flow.splash(o.x,o.z,o.vx*.14,o.vz*.14,o.el,o.dash?.35:.043,o.dash?.58:.32)
@@ -235,6 +246,7 @@ function match(mode=0,types=[0,1],seed=421){
  function step(){
   if(G.result)return;
   G.t++;G.trauma*=.79;
+  for(let i=walls.length-1;i>=0;i--)if(G.t>walls[i].end)walls.splice(i,1);
   while(fx.length&&G.t-fx[0].t>25)fx.shift();
   for(const o of units){
    if(o.parry===1)o.open=12;

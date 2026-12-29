@@ -4,7 +4,10 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   const E=['Earth','Water','Air','Fire'],[a,b]=battle.split('v').map(Number);
   const dt=.025, units=[],walls=[],events=[],fx=[];
-  const s={units,walls,events,fx,time:0,order,step,point:null};
+  const Flow=typeof module==='undefined'?Currents:require('./flow.js');
+  const flow=new Flow(36,20),elementIndex={Water:0,Fire:1,Air:2,Earth:3};
+  const styles={Water:{range:2.05,turn:1.15,move:2.05,rest:1.1},Fire:{range:1.25,turn:1.35,move:2.32,rest:.8},Earth:{range:2.1,turn:.82,move:1.65,rest:1.25},Air:{range:2.65,turn:1.6,move:2.65,rest:.85}};
+  const s={units,walls,events,fx,flow,time:0,order,step,point:null};
   const D=(u,v)=>Math.hypot(u.x-v.x,u.y-v.y),A=(u,v)=>Math.atan2(v.y-u.y,v.x-u.x);
   const diff=(x,y)=>Math.atan2(Math.sin(x-y),Math.cos(x-y));
   const shift=(u,h,r)=>({x:u.x+Math.cos(h)*r,y:u.y+Math.sin(h)*r});
@@ -71,7 +74,11 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     if(!blocked({x:u.x,y:p.y}))u.y=p.y;
   }
   function pose(u,k,t){u.vx=u.vy=0;u.pose=k;u.start=s.time;u.until=s.time+t}
-  function effect(u,p,k){fx.push({x:u.x,y:u.y,tx:p.x,ty:p.y,k,el:u.el,t:s.time})}
+  function effect(u,p,k){fx.push({x:u.x,y:u.y,tx:p.x,ty:p.y,k,el:u.el,t:s.time});if(fx.length>100)fx.shift()}
+  function splash(u,x,y,vx,vy,power=.3,r=.4){flow.splash(x,y,vx,vy,elementIndex[u.el],power,r)}
+  function laneSafe(u,v,r=.42){const h=A(u,v),d=D(u,v);return !units.some(o=>o.hp&&o.side===u.side&&o!==u&&D(u,o)<d&&Math.abs(Math.sin(diff(A(u,o),h))*D(u,o))<r&&Math.abs(diff(A(u,o),h))<1.57)}
+  function pillar(u,p){if(walls.filter(w=>isFinite(w.end)).length>=6||blocked(p,.4)||units.some(o=>o.hp&&D(o,p)<.95))return;
+   if(Math.abs(p.x)>5.8||Math.abs(p.y)>4.6)return;wall(p.x,p.y,.68,.68,s.time+2.6);effect(u,p,'fissure');}
   function damage(u,v,power,push,why){
     v.hp=Math.max(0,v.hp-power);v.balance=Math.max(0,v.balance-power*1.8);
     v.calm=Math.max(0,v.calm-power);v.hit=s.time;
@@ -82,7 +89,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     else{note(u,why);if(!v.attack)pose(v,'Reel',.34)}
   }
   function cast(u,v){
-    u.magic=s.time+6;u.energy-=18;
+    u.magic=s.time+5;u.energy-=18;
     const h=A(u,v);
     if(u.el==='Earth'){
       const p=shift(u,h,1.25),w=Math.abs(Math.cos(h))>.7?.56:2.7,l=w===.56?2.7:.56;
@@ -98,27 +105,30 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
       for(let i=0;i<12;i++)slide(u,angles[0],.19);
       effect(p,u,'gust');note(u,'slips out of reach')
     }else{
-      for(const o of units)if(o!==u&&o.hp&&D(u,o)<2.5&&clear(u,o)){
+      for(const o of units)if(o!==u&&o.hp&&o.side!==u.side&&D(u,o)<2.5&&clear(u,o)){
         const rooted=o.el==='Earth'&&o.balance>40&&Math.abs(diff(A(o,u),o.h))<1.1;slide(o,A(u,o),rooted?.22:1.15);o.balance=Math.max(0,o.balance-(rooted?9:24));o.attack=null;pose(o,'Reel',.48)
       }
-      effect(u,u,'burst');note(u,'pushes everyone back')
+      effect(u,u,'burst');note(u,'sends a flame ring');
+      for(let i=0;i<12;i++){const a=i*Math.PI/6;splash(u,u.x+Math.cos(a),u.y+Math.sin(a),Math.cos(a)*2,Math.sin(a)*2,.33,.45)}
     }
     pose(u,'Cast',.44);return true
   }
   const shots=s.shots=[];
   function charge(o,v){
     const h=A(o,v),drive=o.dir==null?0:Math.max(0,Math.cos(o.dir-h));
-    o.h=h;o.energy-=17;o.magic=s.time+3.8;
-    o.lastMove={Water:'wave',Earth:'stomp',Fire:'wheel',Air:'spin'}[o.el];
-    o.form={drive,target:v.id,h};pose(o,'Shape',o.el==='Earth'?.64:.47);
+    o.h=h;o.energy-=o.el==='Fire'?16:17;o.magic=s.time+{Water:2.9,Fire:2.2,Earth:3.5,Air:2.7}[o.el];
+    const kind={Water:'wave',Earth:'fissure',Fire:D(o,v)<2.45?'wheel':'spear',Air:'vortex'}[o.el];
+    o.lastMove=kind;
+    o.form={drive,target:v.id,h,kind};pose(o,'Shape',{Water:.58,Earth:.7,Fire:kind==='wheel'?.47:.31,Air:.54}[o.el]);
   }
   function release(u){
-    const {h,drive}=u.form;
+    const {h,drive,kind}=u.form;const target=units[u.form.target];
     u.form=null;pose(u,'Cast',.36);u.dir=null;
-    shots.push({...shift(u,h,.38),owner:u.id,el:u.el,h,curve:0,
-      speed:(u.el==='Air'?6.3:4.55)+drive*1.6,d:0,reach:5.35+drive*1.8,
-      force:1+drive*.43,r:u.el==='Air'?.62:.36,reflected:false});
-    note(u,'releases '+{Water:'a pulling wave',Earth:'a rock strike',Fire:'a flame arc',Air:'a crosswind'}[u.el])
+    if(!target?.hp||!laneSafe(u,target,kind==='wheel'?.85:.45)){pose(u,'Reset',.25);note(u,'holds cast · ally in lane');return}
+    shots.push({...shift(u,h,.38),owner:u.id,el:u.el,h,kind,curve:{wave:u.sign*.64,vortex:u.sign*1.4,wheel:0,spear:0,fissure:0}[kind],
+      speed:({wave:4.95,spear:8.4,wheel:5.4,vortex:6.3,fissure:5.1}[kind])+drive*1.6,d:0,age:0,reach:5.35+drive*1.8,
+      force:1+drive*.43,r:{wave:.72,spear:.23,wheel:.82,vortex:.48,fissure:.38}[kind],reflected:false});
+    note(u,'releases '+{wave:'a curving wave',fissure:'a seismic fissure',spear:'a flame spear',wheel:'a flame crescent',vortex:'a wind vortex'}[kind])
   }
   function disperse(q){
     q.dead=true;effect(q,q,'spray')
@@ -131,8 +141,11 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     for(const q of shots){
       if(q.dead)continue;
       const step=q.speed*dt;
-      q.h+=q.curve*step/q.reach;
+      q.age=(q.age||0)+1;q.h+=(q.curve||0)*Math.cos(q.age*.13)*step/q.reach;
       Object.assign(q,shift(q,q.h,step));q.d+=step;
+      splash(q,q.x,q.y,Math.cos(q.h)*2.2,Math.sin(q.h)*2.2,.38,q.r+.25);
+      if(q.kind==='vortex'){q.r=Math.min(1.04,q.r+.022);for(let j=0;j<6;j++){const h=j*Math.PI/3;splash(q,q.x+Math.cos(h)*q.r,q.y+Math.sin(h)*q.r,Math.cos(h)*2,Math.sin(h)*2,.12,.37)}}
+      if(q.kind==='fissure'&&q.age%10===0&&q.d>1.05){const back=shift(q,q.h+Math.PI,.96);pillar(units[q.owner],back)}
       if(q.d>q.reach){miss(q);continue}
       if(blocked(q,.12)){
         const w=walls.find(w=>Math.abs(q.x-w.x)<w.w/2+.12&&Math.abs(q.y-w.y)<w.h/2+.12);
@@ -140,7 +153,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
         if(w)disperse(q);else miss(q);continue
       }
       for(const p of shots){
-        if(q===p||p.dead||p.owner===q.owner||D(p,q)>p.r+q.r)continue;
+        if(q===p||p.dead||units[p.owner].side===units[q.owner].side||D(p,q)>p.r+q.r)continue;
         const water=[p,q].find(x=>x.el==='Water'),fire=[p,q].find(x=>x.el==='Fire');
         if(water&&fire){
           const strong=water.speed*water.force>=fire.speed*fire.force?water:fire;
@@ -161,8 +174,8 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
       if(guard&&rand()<.28+v.talent*.52){
         v.parry=rand()<v.talent*.45?t+.04:-1;
         v.energy-=6;pose(v,'Guard',.24);
-        if(v.parry>=t&&!q.reflected){
-          q.owner=v.id;q.reflected=true;q.h=A(v,u);q.curve=0;q.d=0;q.speed*=1.18;
+        if((v.el==='Water'||v.parry>=t)&&!q.reflected){
+          q.owner=v.id;q.reflected=true;q.h=A(v,u);q.curve=0;q.d=0;q.speed*=1.18;Object.assign(q,shift(v,q.h,.72+q.r));
           v.parry=-1;v.lock=t+.32;effect(v,v,'parry');note(v,'redirects the wave');
         }else{
           v.balance=Math.max(0,v.balance-18*q.force);disperse(q);note(v,'guards the cast')
@@ -180,6 +193,11 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
   function resolve(u){
     const m=u.attack;u.attack=null;
     if(m.fake){pose(u,'Reset',.25);note(u,'feints');return}
+    const kind=u.lastMove;
+    const castArc=kind==='spin'||kind==='wheel'||kind==='wave';
+    const reach=m.reach;
+    for(let j=-3;j<=3;j++){const h=u.h+j*(castArc?.36:.1),p=shift(u,h,reach*.6);splash(u,p.x,p.y,Math.cos(h)*1.3,Math.sin(h)*1.3,m.heavy?.42:.13,.36)}
+    if(m.heavy)effect(u,shift(u,u.h,.85),kind==='stomp'?'fissure':kind==='spin'?'vortex':'sweep');
     pose(u,m.heavy?'Kick':'Strike',m.counter?.22:.38);
     // The first body in the committed lane takes the blow, including an ally.
     const v=units.filter(o=>o.hp&&o!==u&&D(u,o)<=m.reach&&Math.abs(diff(A(u,o),u.h))<.64&&clear(u,o)).sort((x,y)=>D(u,x)-D(u,y))[0];
@@ -236,11 +254,11 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     u.target=v.id;
     const flank=u.side&&rank>0&&rank<3,intercept=u.side&&rank>=3;
     u.role=u.side?['Duel','Flank','Support','Cut off'][Math.min(rank,3)]:escape?'Escape':near.length>1?'Surrounded':order;
-    const turn=(2.3+u.talent*3.6)*dt;
+    const profile=styles[u.el],turn=(2.3+u.talent*3.6)*dt*profile.turn;
     if(counter)u.h=h;else u.h+=Math.max(-turn,Math.min(turn,diff(h,u.h)));
     if(!escape&&!counter&&u.magic<t&&u.energy>30&&clear(u,v)){
       if((u.el==='Earth'&&near.length>1&&d>2.05&&d<3.65&&(floor!=='Gate'||Math.abs(u.x)>2.2)||u.el==='Fire'&&d<2.12&&near.length>1||u.el==='Air'&&d<1.6&&near.length>1)&&cast(u,v))return;
-      if(d>1.82&&d<5.75&&Math.abs(diff(h,u.h))<.55&&!allies.some(o=>D(o,u)<d&&Math.abs(diff(A(u,o),h))<.3)){
+      if(d>(u.el==='Fire'?1.65:1.82)&&d<5.75&&Math.abs(diff(h,u.h))<.55&&laneSafe(u,v,u.el==='Water'||u.el==='Air'?.70:.4)){
         charge(u,v);return
       }
     }
@@ -250,16 +268,16 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     if(!crowded&&!escape&&attackable&&(enough||(counter&&u.energy>10))&&t>=u.cool&&!wait){
       const heavy=!counter&&rand()<(v.balance<48?.8:.35),fake=!counter&&rand()<.12;
       const wind=counter?.12:heavy?.63:fake?.24:.36;
-      u.lastMove=heavy?'wheel':d<1.14?'elbow':d<1.47?'sweep':'side';
+      u.lastMove=heavy?{Fire:'wheel',Water:'wave',Earth:'stomp',Air:'spin'}[u.el]:d<1.14?'elbow':d<1.47?'sweep':'side';
       u.attack={heavy,fake,counter,reach:counter?1.97:heavy?1.84:1.65};u.attacks++;
       u.energy-=counter?8:fake?4:heavy?21:12;
-      u.cool=t+wind+(heavy?1.2:.82)+(u.el==='Fire'?-.14:0);
+      u.cool=t+wind+(heavy?1.2:.82)*profile.rest;
       pose(u,counter?'Riposte':heavy?'Coil':'Probe',wind);return
     }
     // Score short steps for sight lines, exit space and exposure to the flank.
     if(t>=u.decision){
       u.decision=t+.14+(1-u.talent)*.1;
-      let goal=v,range=order==='Contain'?2.25:1.21;
+      let goal=v,range=order==='Contain'?Math.max(2.25,profile.range):u.magic<t+.55&&u.energy>27&&!counter?profile.range:1.21;
       if(flank||intercept){
         const leader=others[0],offset=intercept?Math.PI:rank===1?1.78:-1.78;
         goal=shift(v,A(v,leader)+offset,rank===2&&t%4<2?2.55:1.18);range=0;
@@ -290,18 +308,21 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
           if(floor==='Gate'&&u.x<0)score-=Math.abs(p.y)*.9;
         }
         for(const o of allies)score-=Math.max(0,1.13-D(p,o))*4;
-        if(j!==16)score+=.08*u.sign*Math.sin(dir-h);
+        if(j!==16)score+=({Water:.28,Fire:.05,Earth:.015,Air:.73}[u.el])*u.sign*Math.sin(dir-h);
         if(score>best){best=score;u.dir=j===16?null:dir}
       }
       u.pose=reset?'Reset':wait?'Read':'Step';
     }
     {
-      const speed=(u.el==='Air'?2.46:u.el==='Earth'?1.85:2.1)*(escape?1.33:1);
+      const [fxv,fyv,dye]=flow.sample(u.x,u.y);
+      const speed=profile.move*(escape?1.33:1)*(1-dye*.12);
       const accel=u.dir==null?.4:.29;
       u.vx=(u.vx||0)*(1-accel)+(u.dir==null?0:Math.cos(u.dir)*speed*accel);
       u.vy=(u.vy||0)*(1-accel)+(u.dir==null?0:Math.sin(u.dir)*speed*accel);
+      u.vx+=fxv*.016;u.vy+=fyv*.016;
       const d=Math.hypot(u.vx,u.vy)*dt;
-      slide(u,Math.atan2(u.vy,u.vx),d);u.walk+=d*5
+      slide(u,Math.atan2(u.vy,u.vx),d);u.walk+=d*5;
+      if(Math.floor(t*8)!==Math.floor((t-dt)*8)&&d>.015){splash(u,u.x,u.y,u.vx*.16,u.vy*.16,.06,.3);if(u.el==='Earth'&&Math.floor(u.walk/2)!==Math.floor((u.walk-d*5)/2))effect(u,u,'dust')}
     }
   }
   function step(){
@@ -310,6 +331,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     for(let i=walls.length-1;i>=0;i--)if(walls[i].end<s.time)walls.splice(i,1);
     while(fx.length&&s.time-fx[0].t>.5)fx.shift();
     projectiles();
+    if(Math.round(s.time/dt)%2===0)flow.step();
     const living=units.filter(o=>o.hp);
     s.focus=living.filter(u=>u.side).sort((x,y)=>x.hp-y.hp)[0]?.id;
     for(const u of living)if(u.hp)think(u);
