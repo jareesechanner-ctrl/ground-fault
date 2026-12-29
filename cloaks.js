@@ -25,7 +25,7 @@ const PAT = {
 const tint3 = (c, k) => k > 0 ? mix(c, '#ffffff', k) : mix(c, '#0b0a16', -k);
 const CUT = { point: u => -.05 * (1 - Math.abs(u)), tails: u => .24 * Math.max(0, 1 - Math.abs(u) * 2.4) - .05 * Math.abs(u), ragged: (u, i) => (i % 2 ? -.045 : .03) - H(i, 7) * .05, square: () => 0, side: u => -.2 * u, corners: u => -.13 * Math.abs(u) ** 2 };
 window.CLOAK = (G, L, o) => { const { S, W, R } = o, K = L.cloak, n = 12, rows = 10, len = K.len || .56, pt = PAT[K.pat] || PAT.yoke, cut = CUT[K.cut] || CUT.square, hv = L.heavy ? 1.1 : 1, c = K.c, lin = K.lin || tint3(c[0], -.4);
-  const key = [[0, 1.062, R * 1.12, R * 1.12, 1.9], [.1, 1.03, S * .92, W * 1.42 * hv, 1.75], [.2, .965, S * 1.14, W * 1.68 * hv, 1.3], [1, .965 - len, S * 1.34, W * 2.05 * hv, 1.06]];
+  const key = [[0, 1.062, R * 1.12, R * 1.12, 1.9], [.1, 1.03, S * .92, W * 1.42 * hv, 1.75], [.2, .965, S * 1.14, W * 1.68 * hv, 1.3], [1, .965 - len, S * 1.34 * (K.w || 1), W * 2.05 * hv * (K.w || 1), 1.06]];
   const at = (u, v, d) => { let k = 0; while (k < 2 && v > key[k + 1][0]) k++; const a = key[k], b = key[k + 1], t = (v - a[0]) / (b[0] - a[0]), q = [0, 1, 2, 3, 4].map(j => a[j] + (b[j] - a[j]) * t), th = u * q[4], f = v > .3 ? (v - .3) * .02 * Math.cos(u * 14) : 0; return [Math.sin(th) * (q[2] + d), q[1], -Math.cos(th) * (q[3] + d + f)]; };
   // the cloak hangs on its own little bones: three columns, two joints each. cloth.js moves them
   const yh = .935, seg = (yh - (.965 - len)) / 2, ym = yh - seg, cx = S * .8, hz = y => -W * hv * (1.68 + (2.05 - 1.68) * (.965 - y) / len);

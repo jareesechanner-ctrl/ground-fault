@@ -28,6 +28,8 @@ const BUILD = {
 };
 // built to be read at thumbnail size: big head, hands and boots, thick limbs
 for (const b of Object.values(BUILD)) { b.sh *= 1.16; b.wa *= 1.18; b.ar *= 1.36; b.lg *= 1.3; b.hd *= 1.36; }
+// a named person can be built differently from their element. Bedrock is short and wiry, not a wall
+const PBUILD = { marva: { h: .94, sh: .163, wa: .1, ar: .079, lg: .084 } }, buildOf = (id, B) => PBUILD[id] ? { ...B, ...PBUILD[id] } : B;
 const styleOf = u => u.team === 0 ? u.id : { burner: 'fire', ember: 'fire', gale: 'air', mason: 'earth', rime: 'water' }[u.kind] || u.kind;
 // how each element walks: length of stride, lift, rise and fall, how far apart the feet are
 const GAIT = { plain: { len: 1, lift: 1, bob: 1, wide: 1 }, earth: { len: .94, lift: .92, bob: 1.5, wide: 1.4 }, air: { len: 1.08, lift: 1.12, bob: 1.35, wide: .75 }, water: { len: 1.04, lift: .85, bob: .6, wide: .9 }, fire: { len: 1, lift: 1.05, bob: 1.1, wide: 1 } };
