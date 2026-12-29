@@ -20,13 +20,13 @@ for(const i of [0,1,2,3]){
  if(i===2)assert.ok(Math.abs(u.z)>1.2);
  if(i===3){
   g.shots.push(projectile(u.x+.64,Math.PI,1,false));
-  ticks(g,1);assert.ok(!u.action.shield&&u.hp===100)
+  ticks(g,1);assert.ok(!u.action.shield&&u.hp===u.kit.hp)
  }
  ticks(g,wind-g.t+18);assert.ok(v.hp<100,'Approach '+i);
  if(i===0)assert.ok(v.x<1.9);
 }
 for(const command of ['dash','heavy','gap']){
- const g=pair(1,1.16);g.guard(1,true);g.order(0,'light');ticks(g,8);
+ const g=pair(1,1.16);g.guard(1,true);g.order(0,'light');ticks(g,14);
  assert.equal(g.units[1].hp,100);g.order(0,command);ticks(g,1);
  assert.ok(command==='dash'?g.units[0].dash:g.units[0].action.heavy)
 }
@@ -44,7 +44,7 @@ for(const [a,b] of [[false,false],[false,true],[true,false],[true,true]]){
 for(const rim of [false,true]){
  const g=pair(1,1.4),[u,v]=g.units;
  if(rim){v.x=4.68;u.x=3.28}
- v.grit=1;g.guard(1,true);g.order(0,'heavy');ticks(g,24);
+ v.grit=1;g.guard(1,true);g.order(0,'heavy');ticks(g,21);
  assert.equal(v.broken,72);ticks(g,2);assert.equal(v.hp===0,rim);
  if(!rim){ticks(g,70);assert.ok(!v.broken&&v.grit>=40)}
 }

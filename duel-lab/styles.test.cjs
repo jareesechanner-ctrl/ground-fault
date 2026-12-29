@@ -16,7 +16,7 @@ for(let i=0;i<4;i++)for(let j=0;j<4;j++){
 for(const i of [1,3]){
  const g=duel(1,[i,0]);g.order(0,'light');g.step();
  assert.equal(g.units[0].action.kind,'punch');
- assert.equal(g.units[0].action.wind,i===1?8:16)
+ assert.equal(g.units[0].action.wind,i===1?14:16)
 }
 const g=duel(1,[2,1]);g.order(0,'dash');let max=0;
 for(let i=0;i<20;i++){g.step();max=Math.max(max,Math.abs(g.poses[0].spin))}

@@ -197,6 +197,7 @@ function puppet(){
     -.06*(o.stun?1:0)+.016*breath;
   base.y+=flight*.65-.262*fall-(kind==='sweep'?.15*extension:0);
   const surge=follow('surge',unwind*(1-back)*(a?.kick?-.18:.18),gain);
+  if(a?.spec?.type==='meteor'&&age<wind)base.y+=.31*Math.sin(Math.PI*age/wind);
   const spine=add(add(add(base,f,.073+surge+.024*Math.sin(breathPhase-.4)),lean),recoil);
   spine.addScaledVector(s,.024*Math.cos(breathPhase-.27));
   if(fireStyle&&!a)spine.addScaledVector(f,.15+.045*pace);
@@ -217,7 +218,7 @@ function puppet(){
   const head=add(add(neck,f,.055),recoil,.32);head.y+=.14;head.addScaledVector(evadeDir,.097*dip);
   head.addScaledVector(f,-.14*extension);
   const seg=[],dots=[],cloth=[],hands=[],boots=[],palms=[],elbows=[],knees=[],anchors=[];
-  const stick=(p,q,r,color)=>seg.push([p,q,r,color]);
+  const stick=(p,q,r,color,profile=0)=>seg.push([p,q,r,color,profile]);
   const ball=(p,r,color)=>dots.push([p,r,color]);
   const tail=(i,p,length,weight)=>{
     // Verlet prediction with distance constraints. Store independent points so
@@ -287,7 +288,10 @@ function puppet(){
    if(airborne)pole.lerp(add(add(vec(0,1,0),f,.65),s,sign*.12),chamber);
    const knee=joint(hip,boot,pole,.465);
    knees.push(knee);anchors.push(hip);
-   stick(hip,knee,.15,'trouser');stick(knee,boot,.11,'shin');
+   stick(hip,knee,.163,'trouser',4);stick(knee,boot,.118,'shin',4);
+   ball(knee,.119,'dark');
+   for(const k of [.28,.47,.67])stick(mix(knee,boot,k),mix(knee,boot,k+.045),.132-k*.042,k===.28?'trim':'trouser');
+   stick(mix(knee,boot,.78),boot,.097,'dark');
    stick(boot,add(boot,facing,.211),.092,'dark');boots.push(boot);
    ball(shoulder,.167,'coat');
    const front=sign===-1,breath=Math.sin(breathPhase-.71+.5*j);
@@ -367,6 +371,13 @@ function puppet(){
     const guide=add(spine,vec(Math.cos(angle),sign*.23,Math.sin(angle)),.87);
     palm.lerp(guide,Math.abs(turn))
    }
+   if(a?.heavy&&age<wind){
+    const charge=Math.sin(Math.PI*age/wind)**2;
+    const shape=a.spec?.type;
+    const wide=shape==='zone'||shape==='quake'||shape==='reflect';
+    palm.addScaledVector(s,sign*(wide?.32:.145)*charge);
+    palm.y+=charge*(wide?.32:shape==='smash'?-.21:active?.24:-.11)
+   }
    // Filter targets relative to the moving spine, including interrupted casts.
    for(const k of ['x','y','z']){
     palm[k]=spine[k]+follow('p'+j+k,palm[k]-spine[k],.52,.32);
@@ -379,8 +390,11 @@ function puppet(){
    const elbow=joint(shoulder,palm,add(add(vec(0,-1,0),s,sign*.8+elbowDrive*.96),f,-.45*Math.abs(elbowDrive)),.423);
    if(kind==='elbow'&&active)elbow.lerp(add(shoulder,f,.45),snap);
    elbows.push(elbow);
-   stick(shoulder,elbow,.112,'coat');stick(elbow,palm,.083,'skin');
-   stick(mix(elbow,palm,.48),palm,.096,'trim');
+   stick(shoulder,elbow,.149,'coat',4);
+   stick(mix(shoulder,elbow,.66),mix(shoulder,elbow,.77),.127,'trim');
+   stick(elbow,palm,.112,'skin',4);
+   stick(mix(elbow,palm,.39),palm,.098,'dark',4);
+   stick(mix(elbow,palm,.72),mix(elbow,palm,.88),.086,'trim');
    // A palm plane is built from a normal, the fingers and the thumb.
    normal.normalize();
    const axis=add(up,f,-normal.y);axis.y=normal.dot(f)+Math.abs(normal.dot(s));axis.addScaledVector(normal,-axis.dot(normal));
@@ -406,13 +420,35 @@ function puppet(){
    hands.push(palm);tail(j+1,mix(elbow,palm,.71),.093,.73)
   }
   stick(add(base,ps,-.14),add(base,ps,.14),.158,'trouser');
-  stick(base,mix(base,spine,.62),.208,'dark');stick(mix(base,spine,.29),spine,.242,'coat');
-  stick(add(spine,across,-.226),add(spine,across,.226),.174,'coat');
-  stick(add(base,vec(0,.081,0)),add(base,vec(0,.15,0)),.211,'trim');
+  // Wrapped jacket, crossover collar and spring-driven split tunic.
+  const frontAxis=vec(across.z,0,-across.x);
+  stick(base,spine,.278,'coat',5);
+  stick(add(spine,across,-.242),add(spine,across,.242),.166,'coat');
+  const waist=mix(base,spine,.22);
+  for(const side of [-1,1]){
+   const collar=add(add(spine,across,side*.161),frontAxis,.126);
+   const hem=add(add(waist,across,-side*.124),frontAxis,.174);
+   stick(collar,hem,.051,'dark');stick(add(collar,frontAxis,.044),add(hem,frontAxis,.046),.016,'trim');
+   const seam=add(waist,ps,side*.111);
+   const panel=add(add(base,ps,side*(.171+.067*chamber)),f,-.085);
+   panel.y-=.196-.06*chamber;
+   for(const k of ['x','y','z'])panel[k]=base[k]+follow('skirt'+side+k,panel[k]-base[k]-(k==='y'?0:v[k]*.024),.18,.69);
+   stick(seam,panel,.163,'coat',6);
+   stick(mix(seam,panel,.89),panel,.181,'dark');
+  }
+  stick(add(waist,vec(0,-.042,0)),add(waist,vec(0,.035,0)),.222,'dark');
+  stick(waist,add(waist,vec(0,.03,0)),.231,'trim');
+  stick(spine,neck,.125,'skin');
   tail(0,add(base,ps,-.18),.168,1);
   ball(head,.189,'skin');const hair=add(head,vec(0,.087,0));hair.addScaledVector(f,-.031);
   ball(hair,.204,'hair');stick(add(head,vec(0,.051,0)),add(head,vec(0,.092,0)),.207,'trim');
-  if(o.el===0||o.el===2)ball(add(hair,f,-.18),.119,'hair');
+  if(water){
+   for(let i=0;i<4;i++)ball(add(add(hair,f,-.155-.079*i),s,.028*Math.sin(i*3+t*.09)),.099-.012*i,'hair')
+  }else if(earth){
+   const knot=add(add(hair,f,-.102),vec(0,.156,0));ball(knot,.115,'hair');stick(add(hair,f,-.11),knot,.076,'trim')
+  }else if(fireStyle){
+   for(let i=-1;i<=1;i++)stick(add(hair,s,.087*i),add(add(add(hair,s,.106*i),f,-.27+.067*Math.abs(i)),vec(0,.112,0)),.089,'hair',4)
+  }else stick(add(hair,f,.167),add(hair,f,-.19),.046,'trim');
   tail(3,add(hair,f,-.16),.127,.49);
   return points={spin,stamp,kickPhase,extension,chamber,rotationAngle,footYaw:feet.map(b=>b.yaw),torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
  }
@@ -429,7 +465,7 @@ function channel(ctx,pose,project,size,color,frame,amount){
   const {normal,centre,width}=pose.palms[j],elbow=pose.elbows[j],trail=pose.trails[j];
   for(let k=1;k<trail.length;k++){
    const strength=k/trail.length;
-   ctx.lineWidth=Math.max(1,size*.073*strength);ctx.globalAlpha=strength*.47;
+   ctx.lineWidth=Math.max(1,size*.073*strength);ctx.globalAlpha=strength*.31;
    ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...map(trail[k-1]));ctx.lineTo(...map(trail[k]));ctx.stroke()
   }
   if(amount<=0)continue;
@@ -443,7 +479,7 @@ function channel(ctx,pose,project,size,color,frame,amount){
      .addScaledVector(normal,Math.cos(phase)*radius).addScaledVector(width,Math.sin(phase)*radius);
     end=map(p);ctx.lineTo(...end)
    }
-   ctx.globalAlpha=.33*amount;ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,size*.077);ctx.stroke();
+   ctx.globalAlpha=.22*amount;ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,size*.077);ctx.stroke();
    ctx.globalAlpha=.78*amount;ctx.lineWidth=Math.max(.85,size*.019);ctx.stroke();
    ctx.fillStyle='#fffeef';ctx.beginPath();ctx.arc(...end,Math.max(1,size*.029),0,Math.PI*2);ctx.fill()
   }

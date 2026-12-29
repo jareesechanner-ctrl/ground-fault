@@ -115,7 +115,7 @@ console.log('Open guard, two-handed thrust and mirrored sweeps passed')
    assert.ok(Math.abs(Math.hypot(o.x-v.x,o.z-v.z)-4)<.001);
    if(i===3)assert.ok(g.poses[0].base.y<.46);
   }
-  assert.ok(o.z*dz>1.35&&Math.hypot(o.vx,o.vz)<.5);
+  assert.ok(o.z*dz>.95&&o.z*dz<1.03&&Math.hypot(o.vx,o.vz)<.5);
   assert.ok(g.poses[0].boots.every(b=>b.y<.071))
  }
  for(const [d,dx,dz] of [[4,-1,0],[1.2,0,1]]){
@@ -146,9 +146,9 @@ for(const kind of ['wheel','spin','stomp','sweep','side'])for(const hand of [-1,
  assert.ok(frames[end-2].boots[i].y<.071)
 }
 {
- const g=pair(2,1);g.order(0,'heavy');ticks(g,24);
+ const g=pair(2,1);g.order(0,'heavy');ticks(g,21);
  const foot=g.poses[0].active,ring=g.fx.find(e=>e.kind==='foot');
  assert.ok(ring&&Math.hypot(foot.x-ring.x,foot.z-ring.z)<.001);
- ticks(g,21);assert.equal(g.fx.filter(e=>e.kind==='foot').length,2)
+ ticks(g,30);assert.ok(g.fx.some(e=>e.kind==="foot"&&e.t===g.t))
 }
 console.log('Ten mirrored kicks, support pivot, counterbalance and foot ripples passed')

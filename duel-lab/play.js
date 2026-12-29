@@ -1,10 +1,24 @@
 (()=>{
 const $=q=>document.querySelector(q),stage=court($('#world'),$('#ink'));
-const keys=new Set(),bindings={KeyL:'bolt',KeyJ:'throw',KeyK:'counter',KeyU:'light',KeyI:'heavy',KeyE:'feint',KeyO:'feint',Space:'dash'};
-const two={Digit7:'bolt',Digit1:'throw',Digit2:'counter',Digit4:'light',Digit5:'heavy',Digit6:'feint',ShiftRight:'dash',ShiftLeft:'dash'};
+const keys=new Set(),bindings={KeyF:'s1',KeyV:'s2',KeyL:'bolt',KeyJ:'throw',KeyK:'counter',KeyU:'light',KeyI:'heavy',KeyE:'feint',KeyO:'feint',Space:'dash'};
+const two={Digit8:'s1',Digit9:'s2',Digit7:'bolt',Digit1:'throw',Digit2:'counter',Digit4:'light',Digit5:'heavy',Digit6:'feint',ShiftRight:'dash',ShiftLeft:'dash'};
 let touchGuard=false;const touch=[0,0],stick=$('#stick');
 let G,run=false,debug=false,sound,heard=0,freezeUntil=0,speed=1,acc=0,last=0,drawn=0,frames=0,clock=0,measured=0,seed=415;
 const palette=['#47c5ff','#ff7957','#65ffd5','#ffc14d'];
+for(const i of [0,1]){
+ const select=$('#role'+i);
+ for(const role of Object.keys(Roster.roles))select.add(new Option(role,role));
+ select.selectedIndex=i;
+ const group=document.createElement('div');group.id='moves'+i;
+ for(let j=0;j<2;j++){
+  const b=document.createElement('button');b.id='move'+i+j;
+  b.innerHTML='<kbd></kbd><span></span><em></em>';
+  b.onpointerdown=e=>{e.preventDefault();action(i,'s'+(j+1))};
+  b.onclick=e=>{if(e.detail===0)action(i,'s'+(j+1))};
+  group.append(b)
+ }
+ $('#kits').append(group)
+}
 function write(q,value){const node=$(q);if(node.textContent!==String(value))node.textContent=value}
 function audio(kind){Currents.sfx(sound,kind,G.impactHeavy||kind==='counter')}
 function unlock(){try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume()}catch{}}
@@ -12,8 +26,13 @@ function project(){
  if(G.impactSeq!==heard){heard=G.impactSeq;audio(G.impactKind)}
  stage.draw(G,G.poses,debug);
  for(const o of G.units){
-  $('#hp'+o.id).style.width=o.hp+'%';$('#st'+o.id).style.width=o.st+'%';
-  for(const k of ['grit','chi'])$('#'+k+o.id).style.width=o[k]+'%';
+  $('#hp'+o.id).style.width=(100*o.hp/o.kit.hp)+'%';$('#st'+o.id).style.width=o.st+'%';
+  for(const k of ['grit','chi'])$('#'+k+o.id).style.width=(k==='grit'?100*o.grit/o.kit.guard:o.chi)+'%';
+  o.cd.forEach((n,j)=>{
+   const id='#move'+o.id+j;
+   write(id+' em',n?(n/60).toFixed(1)+'s':o.chi<28?'28 χ':'');
+   $(id).classList.toggle('spent',n>0||o.chi<28)
+  });
   write('#stat'+o.id,(o.id===0?'P1':G.mode===0?'CPU':'P2')+'  '+o.hp);
  }
  write('#clock',Math.max(0,Math.ceil((3600-G.t)/60)));
@@ -24,15 +43,24 @@ function project(){
  if(!run&&!G.t)$('#start').textContent=G.mode===2?'Watch duel':'Start duel';
 }
 function reset(start=false){
- G=match($('#players').selectedIndex,[$('#first'),$('#second')].map(n=>Forms.indexOf(n.value)),seed);
+ G=match($('#players').selectedIndex,[$('#first'),$('#second')].map(n=>Forms.indexOf(n.value)),seed,[$('#role0').value,$('#role1').value]);
  run=start;acc=0;heard=0;freezeUntil=0;clear();
  for(const o of G.units){
+  const moves=$('#moves'+o.id);
+  moves.style.setProperty('--c',palette[o.el]);
+  moves.title=o.kit.description;
+  o.kit.kits[o.el].forEach((name,j)=>{
+   const id='#move'+o.id+j;
+   $(id).disabled=G.mode===2||G.mode===0&&o.id===1;
+   write(id+' kbd',$(id).disabled?'S'+(j+1):(o.id?['8','9']:['F','V'])[j]);
+   write(id+' span',name)
+  });
   const node=$('#p'+o.id);node.style.setProperty('--c',palette[o.el]);
   node.innerHTML='<b style="color:var(--c)">'+Forms[o.el]+'</b><span id="stat'+o.id+'"></span><div class="meter"><i id="hp'+o.id+'"></i></div><div class="resources">'+[['st','STA'],['grit','GUARD'],['chi','CHI']].map(([id,k])=>'<div><small>'+k+'</small><div class="meter '+id+'"><i id="'+id+o.id+'"></i></div></div>').join('')+'</div>'
  }
  const el=G.units[0].el;
- $('#badge').textContent=Currents.moves[el].toUpperCase();
- $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1–7.':G.mode===2?'Both fighters are CPU controlled.':'Forward + Bend or Step + Strike · '+Currents.moves[el];
+ $('#badge').textContent=G.units[0].kit.description.toUpperCase();
+ $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1–9.':G.mode===2?'Both fighters are CPU controlled.':'Forward + Bend or Step + Strike · '+Currents.moves[el];
  project()
 }
 function clear(){keys.clear();touchGuard=false;touch.fill(0);stick.firstElementChild.style.transform='none'}
