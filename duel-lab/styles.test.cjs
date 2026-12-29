@@ -10,7 +10,8 @@ for(let i=0;i<4;i++)for(let j=0;j<4;j++){
  const s=squad({element:names[i],enemy:names[j],battle:'1v1'});
  assert.deepEqual(s.units.map(u=>u.el),[names[i],names[j]]);
  for(let n=0;n<320&&!s.shots.length;n++)s.step();
- assert.ok(s.shots.length);
+ if([1,2].includes(i)&&[1,2].includes(j))assert.ok(s.gaps>0,"Rushdown mirrors should close with bending");
+ else assert.ok(s.shots.length);
 }
 for(const i of [1,3]){
  const g=duel(1,[i,0]);g.order(0,'light');g.step();

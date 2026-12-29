@@ -1,18 +1,19 @@
 (()=>{
 const $=q=>document.querySelector(q),stage=court($('#world'),$('#ink'));
-const keys=new Set(),bindings={KeyJ:'throw',KeyK:'counter',KeyU:'light',KeyI:'heavy',KeyE:'feint',KeyO:'feint',Space:'dash'};
-const two={Digit1:'throw',Digit2:'counter',Digit4:'light',Digit5:'heavy',Digit6:'feint',ShiftRight:'dash',ShiftLeft:'dash'};
+const keys=new Set(),bindings={KeyL:'bolt',KeyJ:'throw',KeyK:'counter',KeyU:'light',KeyI:'heavy',KeyE:'feint',KeyO:'feint',Space:'dash'};
+const two={Digit7:'bolt',Digit1:'throw',Digit2:'counter',Digit4:'light',Digit5:'heavy',Digit6:'feint',ShiftRight:'dash',ShiftLeft:'dash'};
 let touchGuard=false;const touch=[0,0],stick=$('#stick');
 let G,run=false,debug=false,sound,heard=0,freezeUntil=0,speed=1,acc=0,last=0,drawn=0,frames=0,clock=0,measured=0,seed=415;
 const palette=['#47c5ff','#ff7957','#65ffd5','#ffc14d'];
 function write(q,value){const node=$(q);if(node.textContent!==String(value))node.textContent=value}
-function audio(kind){try{sound??=new (window.AudioContext||window.webkitAudioContext)();if(sound.state!=='running')return;const t=sound.currentTime,o=sound.createOscillator(),g=sound.createGain();o.type=kind==='guard'?'triangle':kind==='parry'||kind==='counter'?'sine':'square';o.frequency.setValueAtTime(kind==='parry'?880:kind==='counter'?360:kind==='guard'?140:105,t);o.frequency.exponentialRampToValueAtTime(kind==='parry'?1240:55,t+.11);g.gain.setValueAtTime(.065,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g).connect(sound.destination);o.start(t);o.stop(t+.15)}catch{}}
+function audio(kind){Currents.sfx(sound,kind,G.impactHeavy||kind==='counter')}
 function unlock(){try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume()}catch{}}
 function project(){
  if(G.impactSeq!==heard){heard=G.impactSeq;audio(G.impactKind)}
  stage.draw(G,G.poses,debug);
  for(const o of G.units){
   $('#hp'+o.id).style.width=o.hp+'%';$('#st'+o.id).style.width=o.st+'%';
+  for(const k of ['grit','chi'])$('#'+k+o.id).style.width=o[k]+'%';
   write('#stat'+o.id,(o.id===0?'P1':G.mode===0?'CPU':'P2')+'  '+o.hp);
  }
  write('#clock',Math.max(0,Math.ceil((3600-G.t)/60)));
@@ -27,11 +28,11 @@ function reset(start=false){
  run=start;acc=0;heard=0;freezeUntil=0;clear();
  for(const o of G.units){
   const node=$('#p'+o.id);node.style.setProperty('--c',palette[o.el]);
-  node.innerHTML='<b style="color:var(--c)">'+Forms[o.el]+'</b><span id="stat'+o.id+'"></span><div class="meter"><i id="hp'+o.id+'"></i></div><div class="meter"><i id="st'+o.id+'"></i></div>'
+  node.innerHTML='<b style="color:var(--c)">'+Forms[o.el]+'</b><span id="stat'+o.id+'"></span><div class="meter"><i id="hp'+o.id+'"></i></div><div class="resources">'+[['st','STA'],['grit','GUARD'],['chi','CHI']].map(([id,k])=>'<div><small>'+k+'</small><div class="meter '+id+'"><i id="'+id+o.id+'"></i></div></div>').join('')+'</div>'
  }
  const el=G.units[0].el;
- $('#badge').textContent=Arts[el].toUpperCase();
- $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1, 2, 4, 5, 6.':G.mode===2?'Both fighters are CPU controlled.':Arts[el]+' · '+['Tai Chi · flowing hands and pulling waves.','Northern Shaolin · flame spears at range, crescents up close.','Baguazhang · circular steps and expanding vortices.','Hung Gar · rooted stance and seismic stone cover.'][el];
+ $('#badge').textContent=Currents.moves[el].toUpperCase();
+ $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1–7.':G.mode===2?'Both fighters are CPU controlled.':'Forward + Bend or Step + Strike · '+Currents.moves[el];
  project()
 }
 function clear(){keys.clear();touchGuard=false;touch.fill(0);stick.firstElementChild.style.transform='none'}
@@ -85,7 +86,7 @@ function fixed(){
  if(G.mode!==2)G.guard(0,keys.has('KeyG')||touchGuard);if(G.mode===1)G.guard(1,keys.has('Digit3'));
  if(G.mode!==2){a.dx=touch[0]+keys.has('KeyD')-keys.has('KeyA');a.dz=touch[1]+keys.has('KeyS')-keys.has('KeyW')}
  if(G.mode===1){b.dx=keys.has('ArrowRight')-keys.has('ArrowLeft');b.dz=keys.has('ArrowDown')-keys.has('ArrowUp')}
- G.step();if(G.result)run=false
+ const tick=G.t;G.step();if(tick!==G.t)for(const cue of G.cues)Currents.sfx(sound,cue.kind,cue.heavy);if(G.result)run=false
 }
 const interval=1000/60;
 let simTime=0,paintTime=0;

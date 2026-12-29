@@ -143,12 +143,15 @@ function puppet(){
   });
   if(!kicking)kickLock=null;
   if(kicking&&!kickLock){
-   kickLock=feet.map(foot=>({p:foot.p.clone(),yaw:foot.yaw}));
+   kickLock=feet.map(foot=>({p:foot.p.clone(),yaw:foot.yaw,root:start.clone()}));
    for(const foot of feet){foot.phase=1;foot.roll=0}
   }
   if(kicking){
    for(let j=0;j<2;j++){
     const foot=feet[j],lock=kickLock[j];
+    if(a.gap){
+     lock.p.add(start.clone().sub(lock.root));lock.root.copy(start)
+    }
     foot.p.copy(lock.p);foot.p.y+=(.069-foot.p.y)*smooth(age/3);
     if(j===support&&hand<0){
      const advance=sat((start.clone().sub(lock.p).dot(f)-.12)/.5);

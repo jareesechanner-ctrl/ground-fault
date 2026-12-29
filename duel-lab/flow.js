@@ -68,3 +68,72 @@ class Currents {
  }
 }
 if(typeof module!=='undefined')module.exports=Currents;
+
+// Both modes use metres and seconds here. Their fixed ticks are 60 and 40 Hz.
+Currents.moves=['Water whip','Fire-jet lunge','Vortex dash','Seismic slide'];
+Currents.range=[4.45,1.66,1.96,3.15];
+Currents.path=function(el,distance,sign,progress){
+ const u=Math.min(1,Math.max(0,progress)),p=u*u*(3-2*u);
+ const length=Math.max(0,Math.min([0,3.48,3.84,2.85][el],distance-(el===2?.48:1.05)));
+ return [length*p,el===2?sign*(1.13*Math.sin(Math.PI*p)+.95*p):0]
+};
+Currents.clash=function(a,b){
+ if(!!a.heavy===!!b.heavy){a.dead=b.dead=true;return a.heavy?'shock':'burst'}
+ const win=a.heavy?a:b,lose=a.heavy?b:a;
+ lose.dead=true;win.r*=.73;
+ if('force'in win)win.force*=.64;else win.power*=.64;
+ return 'pierce'
+};
+Currents.prototype.affinity=function(el,x,z){return Math.min(1,this.f[2+el][this.cell(x,z)])};
+Currents.prototype.ice=function(x,z){
+ this.patches=(this.patches||[]).filter(p=>p.end>this.tick);
+ if(this.patches.some(p=>Math.hypot(p.x-x,p.z-z)<.72))return;
+ this.patches.push({x,z,end:this.tick+this.hz*2.45});
+ if(this.patches.length>45)this.patches.shift()
+};
+Currents.prototype.slippery=function(x,z){
+ return this.patches?.some(p=>p.end>this.tick&&Math.hypot(p.x-x,p.z-z)<.68)
+};
+Currents.prototype.steamAt=function(x,z){
+ for(let j=0;j<28;j++){
+  const r=.18+.85*(j%7)/7;
+  this.steam.push({x:x+r*Math.cos(j*2.4),y:z+r*Math.sin(j*2.4),t:this.tick})
+ }
+};
+Currents.drawFloor=function(ctx,map,patches,radius){
+ ctx.save();
+ function ring(x,z,r,fill,color,width){
+  ctx.beginPath();
+  for(let j=0;j<=80;j++){
+   const t=j*Math.PI/40;ctx.lineTo(...map(x+r*Math.cos(t),z+r*Math.sin(t),.018))
+  }
+  if(fill){ctx.fillStyle=fill;ctx.fill()}
+  ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()
+ }
+ for(const p of patches||[])ring(p.x,p.z,.68,'#70dfff33','#a4edff99',1.2);
+ ring(0,0,radius,null,'#e9ad69aa',3);ring(0,0,radius-.42,null,'#f5c58044',1.4);
+ ctx.restore()
+};
+// Short non-musical noise envelopes and pitch sweeps, shared by live matches.
+Currents.sfx=function(ac,kind,heavy=false){
+ if(!ac||ac.state!=='running')return;
+ const t=ac.currentTime,level=heavy?.115:.063;
+ const tone=(from,to,duration,amp)=>{
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+duration);
+  g.gain.setValueAtTime(amp,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+duration)
+ };
+ if(kind==='parry'){tone(1470,1350,.31,.065);tone(2650,2520,.19,.028);return}
+ const swing=kind==='swing',burn=kind==='flame',guard=kind==='guard'||kind==='block';
+ if(!swing&&!burn)tone(guard?330:heavy?146:196,guard?100:39,heavy?.24:.14,level*1.7);
+ const len=burn?.29:swing?.19:.115,b=ac.createBuffer(1,Math.ceil(ac.sampleRate*len),ac.sampleRate);
+ const samples=b.getChannelData(0);
+ for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(burn&&Math.random()<.9?.07:1);
+ const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();
+ src.buffer=b;filter.type='bandpass';filter.frequency.setValueAtTime(burn?3500:swing?460:1600,t);
+ filter.frequency.exponentialRampToValueAtTime(swing?2800:220,t+len);
+ gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(level*(burn?2:1),t+(swing?.063:.006));
+ gain.gain.exponentialRampToValueAtTime(.0001,t+len);
+ src.connect(filter).connect(gain).connect(ac.destination);src.start(t)
+};
