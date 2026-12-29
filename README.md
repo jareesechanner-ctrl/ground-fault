@@ -41,6 +41,7 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `styles.js` | How each element fights on its own, jobs (hold, out, cover), and the Duel Lab's rules. Used by missions and the lab. The lab screen is in `pitview.js` |
 | `clans.js` | How each clan fights up close (`CLANF`), team follow-ups and the Relay order (`FOLLOW`), and how the clans are evened out (`FIT`) |
 | `engage.js` | What being engaged means in missions (`ENGAGE`): fight, break away, cover, then the order. Rivals who come to you, who gets called in, and what there is to bend nearby |
+| `forms.js` | How each element bends and moves up close, posed by hand: water from Tai Chi, earth from Hung Gar, fire from Northern Shaolin, air from Baguazhang. `where` decides if it shows only in the Duel Lab or everywhere. M turns it off in the lab. Only looks |
 | `mocap.js` | Moves captured from real fighters (Rokoko's free fight pack, cut down and fitted to our skeleton): quick strikes, heavies, knockouts, and weight shifts over each element's stance. Lab, pit and close fights in missions. TOUCH stops fists and feet on the body they hit and folds the person hit away from the blow. Only looks: none of it changes who gets hit |
 | `gunmen.js` | Ordinary gunmen: elemental tools, rolling clear, pinning and flanking, how smart they are |
 | `close.js` | Martial artists on both sides: swordsmen, staff, sticks, chain. Also how slowly missions run |
