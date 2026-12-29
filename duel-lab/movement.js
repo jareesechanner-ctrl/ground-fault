@@ -44,7 +44,12 @@ function puppet(){
   const q=1-evade,dip=smooth(q*8)*(1-smooth((q-.125)*4));
   const plant=smooth((q-.38)*4)*(1-smooth((q-.72)/.28));
   const turn=evadeSign*smooth(q/.43)*(1-smooth((q-.43)/.57));
-  const rotationAngle=turn*(wide?Math.PI:1.03)+(air&&a?.kind==='vortex'?Math.PI*2*smooth((a.age-a.wind*.35)/Math.max(1,a.end-a.wind*.35)):0);
+  // Keep full rotations out of the lag spring. A 2π → 0 wrap must not
+  // unwind the fighter backwards during the next recovery.
+  const rotationAngle=air?0:turn*(wide?Math.PI:1.03);
+  const castTurn=air&&['vortex','spin'].includes(kind)||fireStyle&&kind==='wheel';
+  const cycle=castTurn?hand*smooth(a.age/a.wind):air&&evade>0?evadeSign*smooth(q/.86):0;
+  const spin=cycle*Math.PI*2;
   const evadeDir=vec(Math.cos(evadeHeading),0,Math.sin(evadeHeading));
   evade=Math.max(0,evade-rate/20);
   // The hips start releasing early enough to pass the impulse through the ribs,
@@ -66,7 +71,7 @@ function puppet(){
   const extension=kicking?smooth((dt+3)/3)*(1-smooth(dt/7)):0;
   const support=hand===1?0:1;
   const pivotYaw=-hand*Math.PI*.5*chamber;
-  const hip=pelvisAngle+torque*.58*(1-chamber)+pivotYaw+rotationAngle;
+  const hip=spin+pelvisAngle+torque*.58*(1-chamber)+pivotYaw+rotationAngle;
   const pf=vec(Math.cos(hip),0,Math.sin(hip)),ps=vec(-pf.z,0,pf.x);
   const stance=(earth?.59:water?.37:air?.32:.383)+.042*pace+.15*plant;
   const depth=(earth?.21:air?.445:.436)+.077*pace;
@@ -100,6 +105,10 @@ function puppet(){
    const yaw=pelvisAngle;
    const pt=add(add(start,vec(-Math.sin(yaw),0,Math.cos(yaw)),stance*sign),
      vec(Math.cos(yaw),0,Math.sin(yaw)),-depth*sign);
+   if(air&&!a&&!o.dash){
+    const phase=t*rate*.079+j*Math.PI;
+    pt.addScaledVector(s,.154*Math.sin(phase)).addScaledVector(f,.11*Math.cos(phase))
+   }
    if(push){
     // Predict a curved landing point around the rival rather than cutting
     // straight across the circle during lateral travel.
@@ -163,11 +172,12 @@ function puppet(){
     step=1-j
    }
   }
-  let weight=0;
+  let weight=0,stamp=null;
   for(const foot of feet)if(foot.phase<1){
    const q=foot.phase=sat(foot.phase+1/foot.duration),arc=Math.sin(q*Math.PI);
    foot.p=mix(foot.from,foot.to,smooth(q)).addScaledVector(foot.curl,arc);
-   foot.p.y+=((earth?.05:air?.095:.031)+.033*pace)*arc;
+   foot.p.y+=((earth?.153:air?.095:water?.017:.031)+.033*pace)*arc;
+   if(earth&&q===1)stamp=foot.p.clone();
    foot.roll=.26*Math.sin((q-.5)*Math.PI)*arc;
    foot.yaw=foot.fromYaw+deltaSafe(foot.toYaw,foot.fromYaw)*smooth(q);
    weight=(step-.5)*arc;
@@ -199,7 +209,7 @@ function puppet(){
   const rotation=1.39*chest*(1-.34*returning*returning);
   const twist=(rest*(1-engaged)+deltaSafe(ribs,o.h+hipYaw)*.8+rotation)*(1-.82*Math.abs(turn))
     +follow('pivotChest',rotationAngle,.36,.33);
-  const across=vec(-Math.sin(o.h+twist),0,Math.cos(o.h+twist));
+  const across=vec(-Math.sin(o.h+twist+spin),0,Math.cos(o.h+twist+spin));
   const neck=add(spine,f,.05);neck.y+=.143;
   const head=add(add(neck,f,.055),recoil,.32);head.y+=.14;head.addScaledVector(evadeDir,.097*dip);
   head.addScaledVector(f,-.14*extension);
@@ -293,7 +303,9 @@ function puppet(){
    }
    const up=vec(0,1,0);
    const normal=front?add(f,up,.12):add(up,f,.32);
-   if(o.guard||o.parry){
+   if(earth&&(o.guardHeld||o.guard||o.parry)){
+    palm.copy(target(.56,sign*.17,.19));normal.copy(f)
+   }else if(o.guard||o.parry){
     const q=o.parry?1-o.parry/11:.44;
     palm.lerp(target(.57+Math.sin(q*Math.PI)*.14,sign*.155+.39*Math.sin(2*q*Math.PI),-.127+sign*.155),.95);
     normal.copy(add(f,s,.69*Math.sin(q*Math.PI*2)))
@@ -338,10 +350,19 @@ function puppet(){
     counter.y-=.12;
     palm.lerp(counter,smooth((dt+4)/4)*(1-smooth(dt/9)))
    }
-   if(turn||kind==='vortex'){
+   if(kind==='punch'){
+    const pop=smooth((dt+4)/4)*(1-smooth(dt/7));
+    palm.copy(target(active?.10+.86*pop:.46-.40*pop,sign*(active?.21:.37),active?-.12+.18*pop:-.08-.12*pop));
+    normal.copy(f)
+   }
+   if(cycle){
+    const angle=o.h+spin+sign*1.21;
+    const tip=add(spine,vec(Math.cos(angle),sign*.22,Math.sin(angle)),.88);
+    palm.lerp(tip,Math.sin(cycle*Math.PI)**2)
+   }else if(turn){
     const angle=o.h+rotationAngle+sign*1.1;
     const guide=add(spine,vec(Math.cos(angle),sign*.23,Math.sin(angle)),.87);
-    palm.lerp(guide,kind==='vortex'?Math.min(1,coil+snap+.3):Math.abs(turn))
+    palm.lerp(guide,Math.abs(turn))
    }
    // Filter targets relative to the moving spine, including interrupted casts.
    for(const k of ['x','y','z']){
@@ -390,7 +411,7 @@ function puppet(){
   ball(hair,.204,'hair');stick(add(head,vec(0,.051,0)),add(head,vec(0,.092,0)),.207,'trim');
   if(o.el===0||o.el===2)ball(add(hair,f,-.18),.119,'hair');
   tail(3,add(hair,f,-.16),.127,.49);
-  return points={kickPhase,extension,chamber,rotationAngle,footYaw:feet.map(b=>b.yaw),torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
+  return points={spin,stamp,kickPhase,extension,chamber,rotationAngle,footYaw:feet.map(b=>b.yaw),torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
  }
  return {update}
 }
@@ -427,6 +448,28 @@ function channel(ctx,pose,project,size,color,frame,amount){
   const g=ctx.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,'#fcffff');g.addColorStop(.34,color);g.addColorStop(1,color+'00');
   ctx.fillStyle=g;ctx.globalAlpha=amount*.63;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
+ }
+ ctx.restore()
+}
+
+// Ground-plane cues preserve the team ring and face the fighter's target.
+function formMark(ctx,project,o,el,color,seconds){
+ const x=o.x,z=o.z??o.y;
+ ctx.save();ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=2;ctx.globalAlpha=.8;
+ const at=(a,r)=>project(x+r*Math.cos(o.h+a),z+r*Math.sin(o.h+a),.025);
+ for(let i=0;i<(el===2?3:2);i++){
+  const side=i?1:-1;
+  ctx.beginPath();
+  if(el===3){
+   ctx.moveTo(...at(side*2.11,.86));ctx.lineTo(...at(side*1.05,.86));ctx.lineTo(...at(side*.82,.66))
+  }else if(el===1){
+   ctx.moveTo(...at(side*2.34,.75));ctx.lineTo(...at(side*1.32,.8));ctx.lineTo(...at(side*.085,.88))
+  }else for(let n=0;n<=18;n++){
+   const u=n/18;
+   const a=el===2?i*Math.PI*2/3+seconds*2.2+u*1.43:i*Math.PI+u*2.48+seconds*.53;
+   ctx.lineTo(...at(a,.76+.064*Math.sin(Math.PI*u)))
+  }
+  ctx.stroke()
  }
  ctx.restore()
 }

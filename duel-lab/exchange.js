@@ -146,11 +146,26 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
   function projectiles(){
     for(const q of shots){
       if(q.dead)continue;
+      if(q.caught){
+        const holder=units[q.owner];q.h=A(holder,units[q.returnTo]);q.caught--;
+        Object.assign(q,shift(holder,q.h-q.caught*.76,.72+q.r));
+        splash(holder,q.x,q.y,-Math.sin(q.h),Math.cos(q.h),.54,.46);continue
+      }
       const step=q.speed*dt;
       q.age=(q.age||0)+1;q.h+=(q.curve||0)*Math.cos(q.age*.13)*step/q.reach;
       const before={x:q.x,y:q.y};Object.assign(q,shift(q,q.h,step));q.prev=before;q.d+=step;
       splash(q,q.x,q.y,Math.cos(q.h)*2.2,Math.sin(q.h)*2.2,.38,q.r+.25);
       if(q.kind==='vortex'){q.r=Math.min(1.04,q.r+.022);for(let j=0;j<6;j++){const h=j*Math.PI/3;splash(q,q.x+Math.cos(h)*q.r,q.y+Math.sin(h)*q.r,Math.cos(h)*2,Math.sin(h)*2,.12,.37)}}
+      if(q.kind==='vortex'){
+        for(const fighter of units){
+          const d=D(q,fighter),edge=q.r+.34;
+          if(!fighter.hp||fighter.id===q.owner||d<=edge||d>edge+.58||!clear(q,fighter))continue;
+          // The outer shear affects footing only. Keep the damage capsule unchanged.
+          const force=(1-(d-edge)/.58)*(fighter.el==='Earth'?.35:1);
+          slide(fighter,A(q,fighter),.048*force);
+          fighter.balance=Math.max(0,fighter.balance-1.9*force)
+        }
+      }
       if(q.kind==='fissure'&&q.age%10===0&&q.d>1.05){const back=shift(q,q.h+Math.PI,.96);pillar(units[q.owner],back)}
       if(q.d>q.reach){miss(q);continue}
       if(blocked(q,.12)){
@@ -159,7 +174,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
         if(w)disperse(q);else miss(q);continue
       }
       for(const p of shots){
-        if(q===p||p.dead||units[p.owner].side===units[q.owner].side||D(p,q)>p.r+q.r)continue;
+        if(q===p||p.dead||p.caught||units[p.owner].side===units[q.owner].side||D(p,q)>p.r+q.r)continue;
         const water=[p,q].find(x=>x.el==='Water'),fire=[p,q].find(x=>x.el==='Fire');
         if(water&&fire){
           const strong=water.speed*water.force>=fire.speed*fire.force?water:fire;
@@ -181,6 +196,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
         const pt=contact(q,v);
         if(clean){
           pose(v,'ParrySuccess',.15);u.attack=u.form=null;pose(u,'Reel',.42);
+          if(v.el==='Water'){q.caught=5;q.returnTo=u.id}
           q.owner=v.id;q.reflected=true;q.h=A(v,u);q.curve=0;q.d=0;q.speed*=1.18;Object.assign(q,shift(v,q.h,.72+q.r));
           effect(v,pt,'parry');pauseImpact('parry');note(v,'deflects the cast');
         }else{
@@ -215,13 +231,13 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
       if(clean){pose(v,'ParrySuccess',.15);v.reply=u.id;v.cool=s.time+.15;pose(u,'Stagger',.45);effect(v,pt,'parry');pauseImpact('parry');note(v,'deflects the strike')}
       else{pose(v,'Guard',.26);v.balance=Math.max(0,v.balance-(m.heavy?19:7));slide(v,A(u,v),.14);slide(u,A(v,u),.10);effect(v,pt,'block');pauseImpact('block');note(v,'blocks '+u.el)}
     }else damage(u,v,(m.heavy?23:14)+(m.counter?5:0),m.heavy?.58:.18,
-      u.side===v.side?'clips an ally':angle>=2.22?'lands a blindside hit':m.counter?'lands a riposte':m.heavy?'lands a heavy kick':u.lastMove==='elbow'?'lands an elbow':u.lastMove==='sweep'?'sweeps the legs':'lands a side kick');
+      u.side===v.side?'clips an ally':angle>=2.22?'lands a blindside hit':m.counter?'lands a riposte':m.heavy?'lands a heavy kick':u.lastMove==='punch'?'lands a straight strike':u.lastMove==='elbow'?'lands an elbow':u.lastMove==='sweep'?'sweeps the legs':'lands a side kick');
   }
   // AI commits a defense before contact, only against a visible, incoming threat.
   function readThreat(v){
     if(!v.hp||startup(v)||v.until>s.time||v.exposed>s.time||v.energy<7)return;
     const threats=[];
-    for(const q of shots)if(units[q.owner].side!==v.side&&!q.dead&&clear(v,q)){
+    for(const q of shots)if(units[q.owner].side!==v.side&&!q.dead&&!q.caught&&clear(v,q)){
       const vx=v.x-q.x,vy=v.y-q.y,along=vx*Math.cos(q.h)+vy*Math.sin(q.h),across=Math.abs(vx*Math.sin(q.h)-vy*Math.cos(q.h));
       if(along>0&&across<q.r+.34)threats.push({serial:q.serial,eta:Math.max(0,(along-q.r-.34)/q.speed),h:q.h+Math.PI});
     }
@@ -270,8 +286,8 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     const crowded=u.side&&rank>0&&others.some(o=>Math.abs(diff(A(v,o),A(v,u)))<.99&&(o.attack||D(o,v)<1.5));
     if(!crowded&&!escape&&attackable&&(enough||(counter&&u.energy>10))&&t>=u.cool&&!wait){
       const heavy=!counter&&rand()<(v.balance<48?.8:.35),fake=!counter&&rand()<.12;
-      const wind=counter?.12:heavy?.63:fake?.24:.36;
-      u.lastMove=heavy?{Fire:'wheel',Water:'wave',Earth:'stomp',Air:'spin'}[u.el]:d<1.14?'elbow':d<1.47?'sweep':'side';
+      const wind=counter?.12:heavy?.63:fake?.24:u.el==='Fire'?.19:u.el==='Earth'?.43:.36;
+      u.lastMove=heavy?{Fire:'wheel',Water:'wave',Earth:'stomp',Air:'spin'}[u.el]:u.el==='Earth'||u.el==='Fire'?'punch':d<1.14?'elbow':d<1.47?'sweep':'side';
       u.attack={heavy,fake,counter,serial:++s.serial,reach:counter?1.97:heavy?1.84:1.65};u.attacks++;
       u.energy-=counter?8:fake?4:heavy?21:12;
       u.cool=t+wind+(heavy?1.2:.82)*profile.rest;
@@ -319,7 +335,7 @@ function sparring({battle='1v3',element='Earth',enemy='Fire',floor='Court',skill
     {
       const [fxv,fyv,dye]=flow.sample(u.x,u.y);
       const speed=profile.move*(escape?1.33:1)*(1-dye*.12);
-      const accel=u.dir==null?.4:.29;
+      const accel=u.el==='Water'?.14:u.dir==null?.4:.29;
       u.vx=(u.vx||0)*(1-accel)+(u.dir==null?0:Math.cos(u.dir)*speed*accel);
       u.vy=(u.vy||0)*(1-accel)+(u.dir==null?0:Math.sin(u.dir)*speed*accel);
       u.vx+=fxv*.016;u.vy+=fyv*.016;

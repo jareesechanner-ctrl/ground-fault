@@ -50,7 +50,7 @@ function court(canvas,hud){
   const stream=new T.Mesh(groundMesh.geometry,new T.ShaderMaterial({
    uniforms:{field:{value:ink}},transparent:true,depthWrite:false,
    vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:'uniform sampler2D field; varying vec2 uv0; void main(){vec4 p=texture2D(field,uv0*.969+.0155);float rim=clamp(length(vec2(dFdx(p.a),dFdy(p.a)))*14.,0.,.65); gl_FragColor=vec4(p.rgb+rim+floor(p.a*4.)*.045,p.a);}'
+   fragmentShader:'uniform sampler2D field; varying vec2 uv0; void main(){vec4 p=texture2D(field,uv0*.969+.0155);float rim=clamp(length(vec2(dFdx(p.a),dFdy(p.a)))*14.,0.,.65); vec3 c=p.rgb;if(c.b>c.r && c.b>c.g){c+=rim*vec3(.92,1.,1.);}else if(c.g>c.r){c+=vec3(.4,1.,.86)*rim;}else if(c.r>c.g*1.6){c+=vec3(.65,.28,.03)*floor(4.*p.a)*.25;}else{c=floor(c*6.)/6.+rim*.24;}gl_FragColor=vec4(c,p.a);}'
   }));
   stream.rotation.x=-pi/2;stream.position.y=.009;world.add(stream);
   const soft=document.createElement('canvas');soft.width=soft.height=64;
@@ -166,7 +166,7 @@ function court(canvas,hud){
      ctx.strokeStyle=j?'#b2ecff':'#36a8ff';ctx.lineWidth=j?2:5;ctx.stroke()
     }
    }
-   arc(o,.55,0,2*pi,1.6,col+'77');
+   formMark(ctx,proj,o,o.el,col,t/60);
    if(o.guardHeld||o.guard||o.parry)arc(o,.86,-1.05,1.05,o.parry?5:3,o.parry?'#fff':col);
    if(o.el===0&&o.action?.heavy&&o.action.age<o.action.wind){for(let j=0;j<2;j++)arc(o,.78+j*.14,t*.13+j*pi,t*.13+j*pi+2.5,3,col)}
    const energy=o.action?(o.action.heavy?1:.54)*Math.min(1,p.coil+p.snap*1.6):o.parry?.72:0;
@@ -210,6 +210,7 @@ function court(canvas,hud){
    ctx.globalAlpha=(1-age)**2;
    if(['hit','guard','counter','parry'].includes(e.kind)){arc(e,.18+age*.92,0,2*pi,Math.max(1,4*(1-age)),e.kind==='guard'?'#c5edff':col);arc(e,.09+age*.7,0,2*pi,1.4,'#fff');glow(x,y,scale*(.14+age*.24),col)}
    if(e.kind==='crescent'||e.kind==='vortex'){for(let j=0;j<3;j++)arc(e,e.r*(.74+age*.48+j*.085),e.kind==='vortex'?-pi+t*.12:-1.3,e.kind==='vortex'?pi+t*.12:1.3,Math.max(1,scale*.035*(1-age)),col);continue}
+   if(e.kind==='dust'){arc({...e,h:0},.14+age*.68,0,2*pi,3,'#dbb887');continue}
    if(e.kind==='foot'){
     arc(e,.15+e.r*Math.sqrt(age)*1.18,-pi,pi,Math.max(1,scale*.043*(1-age)),col);
     arc(e,.11+e.r*Math.sqrt(age),-pi,pi,1,'#f4ffff');

@@ -188,6 +188,7 @@ function draw(){
  if(f.point)arc(f.point,.35,0,pi*2,team[0],3);
  for(const u of f.units)if(u.hp){
    const c=team[u.side];
+   formMark(ctx,xy,u,['Water','Fire','Air','Earth'].indexOf(u.el),tint[u.el],t);
    arc(u,.59,0,2*pi,tint[u.el]+'77',2);if(debug)arc(u,.34,0,2*pi,'#58ffeb',2);
    arc(u,.55,0,2*pi,c+'99',1.6);
    arc(u,.56,u.h-1.13,u.h+1.13,c,3);
@@ -272,14 +273,14 @@ function draw(){
  $('#score').innerHTML='<span style="color:'+team[0]+'">YOU '+alive(0)+'</span> / <span style="color:'+team[1]+'">'+alive(1)+' RIVALS</span>';
  $('#clock').textContent=(review?'Replay · ':'')+t.toFixed(1)+'s';
  $('#toast').textContent=f.result||f.events[0]?.text||'Tap a fighter to inspect their technique';
- $('#title').textContent=hero.el+' · '+(hero.hp?hero.pose:'Down');
+ $('#title').textContent=hero.el+' · '+({Earth:'Hung Gar',Water:'Tai Chi',Air:'Baguazhang',Fire:'Northern Shaolin'})[hero.el];
  $('#title').style.color=team[hero.side];
  $('#bars').innerHTML=['Health','Stamina','Balance','Composure'].map((label,i)=>{
    const n=Math.max(0,Math.round(hero[['hp','energy','balance','calm'][i]]));
    return '<div style="display:flex;justify-content:space-between">'+label+'<b>'+n+'</b></div><div class="bar"><div style="width:'+n+'%;background:'+['#65f2cd','#7abfff','#ffbd64','#ba9ffb'][i]+'"></div></div>'
  }).join('');
  $('#new').textContent='New seed · '+seed;
- $('#info').textContent=hero.hp?(hero.side?'Rival':'Squad')+' · '+hero.role+' · '+(hero.magic>t?'Bend in '+Math.ceil(hero.magic-t)+'s':'Bend ready'):'Out of the fight';
+ $('#info').textContent=hero.hp?hero.pose+' · '+(hero.side?'Rival':'Squad')+' · '+hero.role+' · '+(hero.magic>t?'Bend in '+Math.ceil(hero.magic-t)+'s':'Bend ready'):'Out of the fight';
  $('#feed').innerHTML=f.events.map(e=>'<p><span style="color:'+team[e.side]+'">'+e.time.toFixed(1)+'</span>'+e.text+'</p>').join('')||'<p>Watch for the gold attack arc. A red arc marks the selected fighter’s blind side.</p>';
  $('#play').textContent=playing?'Pause':review?'Review':game.result?'Again':t?'Resume':'Start';
  $('#seek').max=frames.length-1;$('#seek').value=cursor;$('#replay').disabled=frames.length<2;
