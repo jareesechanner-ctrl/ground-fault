@@ -220,6 +220,8 @@ function stepOp(G, o, dt) {
         const cadence = o.burstR >= 3 ? (o.burstR = 0, A.cd * 1.4) : A.cd; o.cool = cadence; } } }
   else if (!shooting) o.burstR = 0;
   if (!q) { if (!shooting && o.watch) turn(o, Math.atan2(o.watch.y - o.y, o.watch.x - o.x), 6 * dt); else if (!shooting && o.look != null) turn(o, o.look, 6 * dt); return; }
+  // Cooldowns must gate the actual action as well as its charge animation.
+  if (o.waitT > 0 && gated(q)) return;
   if (q.k === 'move') { if (q.re) { q.re = false; const e = q.path[q.path.length - 1], p = astar(G, o.x, o.y, e[0], e[1], virtual(G)); if (p) { p.shift(); q.path = p.length ? p : [e]; if (q.lookPts?.length) q.lookPts = q.lookPts.map(lp => ({ ...lp, i: Math.min(lp.i, q.path.length - 1) })); } }
     const v = (sprint && o.stam > 0 ? DATA.rules.sprint : DATA.rules.walk) * (typeof footWork === 'function' ? footWork(o, shooting) : o.wind || o.melee ? .2 : shooting ? .55 : 1) * (drag === 'pull' ? .62 : o.press > .6 && !sprint ? .75 : 1); let rem = 0; { let X = o.x, Y = o.y; for (const w of q.path) { rem += Math.hypot(w[0] - X, w[1] - Y); X = w[0]; Y = w[1]; if (rem > 2.6) break; } } o.brake = (rem < 2.6 && o.orders.length === 1) || o.orders[1]?.k === 'hold'; o.rem = rem; const E = q.path[q.path.length - 1], ed = Math.hypot(E[0] - o.x, E[1] - o.y); if (sprint && q.path.length === 1 && ed < 1.5 && ed > .7 && o.vel > 3 && !(o.slide > 0) && nextLow(G, E[0], E[1])) { o.slide = .55; o.brake = true; G.log.slides = (G.log.slides || 0) + 1; fxp(G, 'dust', o.x, o.y, { life: .4 }); G.sfx?.('scuff'); } const r = moveTo(G, o, q.path[0][0], q.path[0][1], v, dt); if (r === 'wait' && !o.stuck && !(o.doorT > 0)) { if ((o.waitT = (o.waitT || 0) + dt) > .4) { o.waitT = 0; q.re = true; } } else o.waitT = 0;
     const lp = q.lookPts?.find(z => z.i === 0);
@@ -253,7 +255,16 @@ function stepOp(G, o, dt) {
     if (t.door === 'steel' && !t.brittle) { say(G, 'steel', o.id, 3); G.log.mat.push('Kick on a steel door'); return; }
     if (q.k === 'open') { t.open = true; G.dirty = G.bpDirty = true; noise(G, q.x, q.y, 1.6); fxp(G, 'door', q.x, q.y); return; }
     kickIn(G, o, t, a); }
-  else if (q.k === 'bend') { const a = Math.atan2(q.y - o.y, q.x - o.x); turn(o, a, 14 * dt); q.w = (q.w || 0) + dt; o.charge = { k: Math.min(1, q.w / .18), a: 'bend' }; if (q.w < .18) return; o.charge = null; o.orders.shift(); o.look = a; execBend(G, o, q); }
+  else if (q.k === 'bend') { const a = Math.atan2(q.y - o.y, q.x - o.x); turn(o, a, 14 * dt); q.w = (q.w || 0) + dt; o.charge = { k: Math.min(1, q.w / .18), a: 'bend' }; if (q.w < .18) return;
+    if (q.pair) {
+      const other = team(G).find(m => m !== o && m.orders[0]?.pair === q.pair);
+      if (!other || !(other.orders[0].w >= .18) || other.waitT > 0 || other.stun > 0) return;
+      const mate = other.orders.shift();
+      other.charge = null;
+      other.look = Math.atan2(mate.y-other.y,mate.x-other.x);
+      execBend(G,other,mate);
+    }
+    o.charge = null; o.orders.shift(); o.look = a; execBend(G, o, q); }
   else if (q.k === 'dash') { o.orders.shift(); if (typeof execDash === 'function') execDash(G, o, q.x, q.y); }
   else if (q.k === 'cast') { if (q.from && G.links?.[q.from]) { q.x = G.links[q.from].x; q.y = G.links[q.from].y; } if (q.f != null && !(q.w > .3)) { const T = G.foes[q.f]; if (T && alive(T) && T.seen > .4 && dist(o, T) < DATA.abil[q.a].range) { q.x = T.x; q.y = T.y; } } const a = Math.atan2(q.y - o.y, q.x - o.x), D = DATA.abil[q.a]; turn(o, a, 12 * dt); if (Math.abs(angd(o.face, a)) > .15) return; q.w = (q.w || 0) + dt; o.charge = { k: Math.min(1, q.w / .6), a: q.a }; if (q.w < .6) return; o.charge = null; o.strike = .5; o.big = q.a; o.orders.shift(); if (q.l) (G.links ??= {})[q.l] = { x: q.x, y: q.y, t: G.time + .3 }; o.look = a;
     if (D.thr ? !(o.bag?.[q.a] > 0) : o.chi <= 0) { say(G, 'empty', o.id, 3); return; }
@@ -431,6 +442,15 @@ function step(G, dt) {
   }
   const b = team(G).find(o => o.id === 'earth'); if (b) { b.sT = (b.sT || 0) + dt; if (b.sT > .45) { b.sT = 0; for (const f of hostile(G)) if (dist(b, f) < 5.5 && !f.seen && f.path?.length && !at(G, f.x, f.y).tags.damped && !at(G, b.x, b.y).tags.damped) fxp(G, 'ping', f.x, f.y, { life: .8 }); } }
   see(G); if (!G.zones && !G.arena && !G.endless && !G.lastBlow && G.foes.length && !hostile(G).length && !G.m.escort) { G.lastBlow = 1; G.slow = 1.1; }
+  if (!G.over && G.m.id === 'dock' && !G.m.camp && !G.auto && G.items.some(i => i.k === 'evidence' && i.got)) {
+    const crew = mine(G);
+    const safe = crew.filter(o => alive(o) && at(G, o.x, o.y)?.floor === 'road' && o.y >= G.h - 3);
+    G.pickup = (safe.length && safe.length === crew.length) ? (G.pickup || 0) + dt : 0;
+    if (G.pickup >= 2 - 1e-8 && hostile(G).length) {
+      G.extracted = true;
+      G.over = 'won';
+    }
+  }
   if (G.arena) stepArena(G, dt); else if (G.core) stepStand(G, dt); else if (G.zones) stepZones(G, dt); if (!G.over && !G.arena) { if (!T.length) { if (!windUp(G, dt)) G.over = 'lost'; } else if (G.m.escort) { if (G.items.every(i => i.got)) G.over = 'won'; } else if (!G.zones && !hostile(G).length && G.items.every(i => i.got)) { if (G.endless && typeof advanceEndlessWave === 'function') advanceEndlessWave(G); else G.over = 'won'; } }
 }
 // ---- after-action review ----
@@ -473,6 +493,7 @@ function review(G, bet) {
   if (L.syncs) F.push(['good', `${L.syncs} synchronised entr${L.syncs > 1 ? 'ies' : 'y'} on a go-code.`, 'Two angles at once splits every gun in the room.']); else if (G.ops.length > 1 && !G.arena && !G.pitCmd) F.push(['note', 'No synchronised entry.', 'Set Hold A on two operators at two doors, then call it.']);
   if (G.endless) F.push([G.wave >= 3 ? 'good' : 'note', `Endless Gauntlet reached Wave ${G.wave}.`, 'Use elemental barriers, dual bends, and dashes between waves to conserve chi.']);
   for (const k in L.combos) F.push(['good', `${k}${L.combos[k] > 1 ? ' x' + L.combos[k] : ''}.`, { 'Steam screen': 'Water on fire. They could not see you move.', 'Shatter breach': 'Frozen, then struck. Steel stopped mattering.', 'Ice lock': 'Soaked, then frozen in place.', 'Ice slick': 'They ran. The floor did the rest.', 'Fanned flame': 'Air pushed your fire further down the room.', 'Live water': 'Their own current, in your puddle.', 'Running takedown': 'Speed is the weapon. Nobody gets to react.', 'Wall slam': 'The wall did the work. Line them up before you hit.', 'Through the furniture': 'It cost them their cover too.', Meteor: 'Rock through fire lands as a bomb.', 'Deep freeze': 'Ice through water freezes everything it touches.', 'Storm cloud': 'Current through steam hit everyone inside.', 'Tornado Cyclone': 'Crossing fire and wind spun up a blazing cyclone.', 'Blizzard Vortex': 'Crossing water and wind froze the intersection.', 'Scalding Steam Cloud': 'Crossing fire and water boiled the lane.', 'Molten Magma Surge': 'Crossing fire and earth melted the floor to lava.', 'Shatter Shrapnel': 'Crossing earth and wind blasted razor rock splinters.', 'Bog Mudslide': 'Crossing earth and water churned deep mud across the floor.' }[k] || DATA.combos.find(c => c.name === k)?.tip || '']);
+  if (G.extracted) F.unshift(['good', 'Manifest extracted with the whole squad.', hostile(G).length + ' hostile personnel remained at the docks.']);
   let s = win ? 90 : 30; s -= dn.length * 20 + L.flank * 3 + L.hits * 2 + L.waste.length * 5 + L.mat.length * 4; s += L.cuffs * 3 + L.syncs * 4 + Object.keys(L.combos).length * 4 + Math.min(8, (L.bends || 0) * 2 + (L.deflects || 0) * 2) + (bet === G.m.bet?.a ? 5 : 0); if (!win) s = Math.min(s, 45); s = clamp(Math.round(s), 0, 100);
   return { win, score: s, grade: s >= 95 ? 'S' : s >= 82 ? 'A' : s >= 68 ? 'B' : s >= 50 ? 'C' : 'D', F, time: G.time, cuffs: L.cuffs, downs: L.downs, cast: L.cast };
 }

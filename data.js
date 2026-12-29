@@ -77,7 +77,7 @@ const DATA = {
       face: { }, tags: [], unknown: [[14, 1, 21, 7]],
       est: '6 to 8 armed', goal: 'Secure the shipping manifest',
       brief: ['Someone is moving chi amplifiers through Dry Dock 9. They turn a Sunday-league shaper into a bomb with legs.',
-        'We want the crew in cuffs and the manifest in hand. The harbour office sent drawings. The north-east store is not on them.'],
+        'Get the manifest from the uncharted north-east store. Clear the site or bring the whole squad back to the south road for two seconds.'],
       intel: ['Fuel smell reported on the east side.', 'The centre walls are drywall. Doors are where they expect you.', 'Word is one of the crew shapes air. Fire beats air.', 'Two locked doors up north. Chains on the left: Fuse. Keypad on the right: Dov.'],
       bet: { q: 'What will hurt us most in there?', o: ['Crossfire in the long hall', 'Fire spreading through the timber', 'Electrified water'], a: 0,
         why: 'The hall has two shooters with overlapping angles. One door at a time means one body at a time in both sightlines. Enter it from two places on one go-code.' },

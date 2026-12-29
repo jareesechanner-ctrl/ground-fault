@@ -1,0 +1,63 @@
+#desk,#deskReport{font:500 14px/1.35 Barlow,system-ui,sans-serif;color:#e4edf9;border:1px solid #354565;background:linear-gradient(125deg,#192944,#101a30);padding:12px 14px;border-radius:9px}
+#desk header,#desk label,#deskReport div{display:flex;align-items:center;gap:8px}
+#desk header{justify-content:space-between;color:#7df4d1;font:bold 12px monospace;text-transform:uppercase;letter-spacing:1.3px}
+#desk.live header{color:#ffcb79}
+#desk strong{display:block;margin:7px 0;font-size:16px}
+#panel #desk button{display:grid;grid-template-columns:30% 1fr auto;text-align:left;height:32px;min-height:0;padding:0 8px;width:100%;font:inherit;background:none;border:0;border-left:3px solid var(--unit);border-radius:0;align-items:center;margin:2px 0}
+#panel #desk button:is(:hover,:focus-visible,.selected){background:#35466388}
+#desk button span:first-child{color:var(--unit);font-weight:bold;overflow:hidden;text-overflow:ellipsis}
+#desk button span:last-child,#desk time,#deskReport time{font:12px monospace;color:#adbed8}
+#desk button.warn span:nth-child(2){color:#ffc078}
+.deskCodes{padding:8px 0 5px;color:#abd6ff;font-size:13px;border-top:1px solid #41516a;margin-top:7px}
+#desk label{cursor:pointer;font-size:13px}
+#desk input{accent-color:#60e0bd;margin:0;width:16px;height:16px}
+#deskReport{margin:12px 0}
+#deskReport time{border-left:2px solid #5cf0cb;padding:4px 10px}
+#play #panel{background:linear-gradient(165deg,#111e36,#080f1f 76%)}
+#play #cards button[aria-pressed=true]{border-color:#64f6da;background:#133b43;box-shadow:inset 3px 0 #64f6da}
+#play #run #pp{background:#38e2bd;color:#051c22;font-weight:800;box-shadow:0 2px 14px #38e2bd22}
+#play #acts button:hover,#play #calls button:hover{border-color:#92b3dc}
+@media(min-aspect-ratio:1/1){#play #panel{overflow-y:auto;align-content:safe end}#desk{margin-bottom:6px}}
+@media(max-height:790px),(max-aspect-ratio:1/1){#desk .deskRows{display:none}#desk{padding:6px 10px}#desk strong{font-size:14px;margin:2px 0}.deskCodes{padding:2px 0;margin:2px 0}}
+@media(max-height:600px),(max-aspect-ratio:1/1){#desk header,.deskCodes{display:none}#desk strong{font-size:13px}#desk label{font-size:12px}}
+/* Keep the transport accessible on short phones in landscape. */
+@media(min-aspect-ratio:1/1) and (max-height:510px){
+ #play.on:not(.watching){grid-template-columns:minmax(0,1fr) min(355px,44vw);grid-template-rows:auto minmax(0,1fr)}
+ #play #panel{gap:3px;padding:3px 5px;min-height:0}
+ #play #cards{grid-template-columns:repeat(4,1fr);gap:2px}
+ #play #cards button{grid-template-columns:22px 1fr}
+ #play #cards button svg{width:22px;height:36px}
+ #play #cards span,#play #cards em{font-size:11px;padding-left:1px}
+ #play #cards u,#play #cards s{left:22px}
+ #play #desk{margin:0;padding:3px 6px}
+ #play #desk strong{font-size:12px}
+ #play #top button{min-height:33px;padding:0 8px}
+ #play #acts button{min-height:34px;gap:0;font-size:12px}
+ #play #acts svg{height:15px;width:15px}
+ #play #run button{min-height:38px}
+ #play #run{grid-template-columns:32px repeat(3,34px) 1fr 33px}
+ #play #radio{max-width:55%;bottom:10px;padding:9px 7px 4px}
+ #play #radio p{font-size:12px}
+}
+@media(max-aspect-ratio:1/1){#play #desk{display:grid;grid-template-columns:1fr 120px;align-items:center;gap:8px}#play #desk[hidden]{display:none}}
+#panel #desk .deskExpand{display:none}
+@media(max-height:790px),(max-aspect-ratio:1/1){
+ #panel #desk .deskExpand{display:block;float:right;font:700 13px system-ui;color:#85fada;min-height:32px;padding:0 9px;margin:0 0 0 4px}
+ #play #desk:not([hidden]){display:block}
+ #panel #desk.expanded{position:fixed;inset:50% auto auto 50%;width:min(368px,92vw);max-height:92dvh;overflow:auto;transform:translate(-50%,-50%);z-index:11;padding:12px 14px;box-shadow:0 0 0 100vmax #050914a8}
+ #panel #desk.expanded .deskRows,#panel #desk.expanded .deskCodes{display:block}
+ #panel #desk.expanded header{display:flex}
+ #panel #desk.expanded .deskRows button{height:38px;clear:both}
+ #panel #desk.expanded strong{padding:5px 0}
+}
+@media(min-aspect-ratio:1/1) and (max-height:510px){
+ #play #stage #radio{top:8px;bottom:auto;left:7px}
+}
+@media(min-aspect-ratio:1/1) and (max-height:410px){
+ #play #panel{gap:2px}
+ #play #top{padding-top:2px;padding-bottom:2px}
+ #play #desk{margin-bottom:0}
+ #play #panel #cards button{min-height:40px}
+ #play #calls button{min-height:31px}
+ #play #panel #breath{font-size:11px}
+}

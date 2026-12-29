@@ -336,16 +336,18 @@ function orderBend(G, o, rawPts, pace) {
 }
 
 function orderDualBend(G, o, rawPts, pace) {
+  // A dual order is one transaction, including any automatic approach.
+  const prior = o.orders.slice();
   if (!orderBend(G, o, rawPts, pace)) return false;
   const last = o.orders[o.orders.length - 1];
   if (!last || last.k !== 'bend' || !last.pts?.length) return true;
   const tail = last.pts[last.pts.length - 1];
   const midPt = last.pts[Math.floor(last.pts.length / 2)] || tail;
-  const mates = team(G).filter(m => m !== o && m.id !== o.id && m.id !== 'plain' && !m.cold && ((m.chi || 0) > 0 || G.m?.freeBend || G.freeBend));
+  const mates = team(G).filter(m => m !== o && !m.npc && m.id !== last.el && m.id !== 'plain' && !m.cold && ((m.id === 'earth' ? m.discs : m.chi) > 0 || G.m?.freeBend || G.freeBend));
   const prio = { fire: ['air', 'water', 'earth'], water: ['fire', 'air', 'earth'], earth: ['fire', 'air', 'water'], air: ['fire', 'water', 'earth'] }[last.el] || [];
   let partner = null;
   for (const id of prio) { partner = mates.find(m => m.id === id); if (partner) break; }
-  if (!partner) return true;
+  if (!partner) { o.orders = prior; return false; }
   const mp = planPos(partner);
   const a = Math.atan2(tail[1] - mp.y, tail[0] - mp.x);
   const startPt = [clamp(mp.x + Math.cos(a) * .9, .3, G.w - .3), clamp(mp.y + Math.sin(a) * .9, .3, G.h - .3)];
@@ -354,7 +356,7 @@ function orderDualBend(G, o, rawPts, pace) {
   const pMax = (G.m?.freeBend || G.freeBend) ? 8.5 : 6.8;
   if (dist(mp, { x: startPt[0], y: startPt[1] }) > pMax) goFor(G, partner, startPt[0], startPt[1], pMax * .85, pace);
   partner.orders.push({ k: 'bend', el: partner.id, sub, tag: `Combo with ${o.call}`, pts: partnerPts, real: !!(G.m?.freeBend || G.freeBend), power: 1.2, x: startPt[0], y: startPt[1] });
-  addSynergy(G, 14);
+  // fuseStreams rewards the actual intersection, never the planning gesture.
   return true;
 }
 

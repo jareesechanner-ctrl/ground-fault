@@ -386,7 +386,20 @@ class View {
     if (A.pause > 0) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 2.2px "Barlow Condensed",sans-serif'; g.lineWidth = .3; g.strokeStyle = '#0a1230'; g.fillStyle = A.last === 1 ? '#5cf0c0' : '#ff6d8f'; const s = A.ko ? (A.last === 1 ? 'KNOCKOUT' : 'KNOCKED OUT') : A.last === 1 ? 'ROUND WON' : 'ROUND LOST'; g.strokeText(s, 11, MID); g.fillText(s, 11, MID); } }
   core(G) { const C = G.core; if (!C) return; const g = this.g, c = C.hp > 50 ? '#ffd23f' : '#ff5a4d'; g.fillStyle = 'rgba(8,6,24,.8)'; g.fillRect(C.x - 1.1, C.y - 1.75, 2.2, .26); g.fillStyle = c; g.fillRect(C.x - 1.05, C.y - 1.7, 2.1 * Math.max(0, C.hp) / 100, .16); g.strokeStyle = C.hit > 0 ? '#ff3d6e' : c; g.lineWidth = C.hit > 0 ? .16 : .06; g.setLineDash([.2, .2]); g.beginPath(); g.arc(C.x, C.y, 2.4, 0, T2); g.stroke(); g.setLineDash([]); }
   zones(G) { if (!G.zones || G.core) return; const g = this.g; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const z of G.zones) { const c = z.side === 1 ? '#5cf0c0' : z.side === -1 ? '#ff3d6e' : '#ffffff'; g.fillStyle = c + (z.side ? '30' : '18'); g.strokeStyle = c; g.lineWidth = .08; g.setLineDash(z.hot ? [.25, .2] : []); g.beginPath(); g.arc(z.x, z.y, z.r, 0, T2); g.fill(); g.stroke(); g.setLineDash([]); if (Math.abs(z.own) < 1 && z.own) { g.strokeStyle = z.own > 0 ? '#5cf0c0' : '#ff3d6e'; g.lineWidth = .2; g.beginPath(); g.arc(z.x, z.y, z.r - .16, -Math.PI / 2, -Math.PI / 2 + T2 * Math.abs(z.own)); g.stroke(); } g.fillStyle = c; g.globalAlpha = .75; g.font = '700 1.5px "Barlow Condensed",sans-serif'; g.fillText(z.n, z.x, z.y + .05); g.globalAlpha = 1; } }
-  exfil(G, t0 = 0) { const ex = G.m.ex; if (!ex) return; const [x, y, r = 2.2] = ex, g = this.g, vip = G.items.find(i => i.escort), hot = !!(vip?.follow && !vip.got), p = Math.sin(t0 * 3.8) * .12, c = hot ? '#6cf0a8' : '#ffd84a';
+  exfil(G, t0 = 0) {
+    if (G.m.id === 'dock' && !G.m.camp && !G.auto && G.items.some(i => i.k === 'evidence' && i.got)) {
+      const ctx = this.g, y = G.h - 3;
+      ctx.save();
+      ctx.fillStyle = 'rgba(53,244,195,.16)';
+      ctx.fillRect(0,y,G.w,3);
+      ctx.strokeStyle = '#65ffcf'; ctx.lineWidth = .09; ctx.setLineDash([.36,.22]);
+      ctx.strokeRect(.12,y+.1,G.w-.24,2.78);
+      ctx.font = 'bold .67px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#091626'; ctx.fillRect(G.w/2-3.5,y+1,7,1.13);
+      ctx.fillStyle = '#7cffd6'; ctx.fillText('EXTRACT',G.w/2,y+1.8);
+      ctx.restore();
+    }
+    const ex = G.m.ex; if (!ex) return; const [x, y, r = 2.2] = ex, g = this.g, vip = G.items.find(i => i.escort), hot = !!(vip?.follow && !vip.got), p = Math.sin(t0 * 3.8) * .12, c = hot ? '#6cf0a8' : '#ffd84a';
     g.save(); g.fillStyle = hot ? 'rgba(108,240,168,.18)' : 'rgba(255,216,74,.14)'; g.beginPath(); g.arc(x, y, r, 0, T2); g.fill();
     g.strokeStyle = c; g.lineWidth = .09; g.setLineDash([.32, .22]); g.beginPath(); g.arc(x, y, r + p * .5, t0 * .4, t0 * .4 + T2); g.stroke(); g.setLineDash([]);
     g.lineWidth = .06; g.globalAlpha = .7; g.beginPath(); g.arc(x, y, r * .62, 0, T2); g.stroke(); g.globalAlpha = 1;
