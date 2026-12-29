@@ -2,8 +2,8 @@
 // water is Tai Chi, earth is Hung Gar, fire is Northern Shaolin, air is Baguazhang. Looks only: nothing here changes who gets hit or when.
 // A form is a wind up from 0 to 1, then what the body does in the seconds after the element leaves.
 // L and R are hands and fl and fr are feet, each forward, sideways, height. tw above 0 turns the right shoulder back.
-// where: 'lab' shows them only in the Duel Lab until they are approved, 'all' turns them on in the pit and in missions too
-const FORMS = { on: true, where: 'lab',
+// where: 'all' is everywhere people fight up close, 'lab' is the Duel Lab only
+const FORMS = { on: true, where: 'all',
   water: { // roll back onto the rear leg, circle, then the whole weight goes into both palms. The back never leans
     wind: [[0, { L: [.38, -.08, .84], R: [.28, .14, .72], fl: [.2, -.13, 0], fr: [-.14, .15, 0], hip: .47, lean: .02, tw: .2, root: 0 }],
       [.4, { L: [.12, -.06, .56], R: [-.14, .3, .46], fl: [.28, -.13, 0], fr: [-.16, .16, 0], hip: .4, lean: -.03, tw: .65, root: -.17 }],
