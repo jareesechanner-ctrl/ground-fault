@@ -39,6 +39,7 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `tactics.js`, `motion.js`, `arts.js`, `watch.js`, `locks.js` | Combos, movement, close combat, cover and peeking, locked doors |
 | `bout.js` | Close fights in missions, using the pit's rules. Player orders become jobs (hold, out, cover). Which missions use it, and all the numbers, are in `BOUT` at the top |
 | `styles.js` | How each element fights on its own, jobs (hold, out, cover), and the Duel Lab's rules. Used by missions and the lab. The lab screen is in `pitview.js` |
+| `mocap.js` | Captured kicks (from Rokoko's free fight pack, cut down and fitted to our skeleton). Lab only for now, and only looks: it never changes who gets hit |
 | `gunmen.js` | Ordinary gunmen: elemental tools, rolling clear, pinning and flanking, how smart they are |
 | `close.js` | Martial artists on both sides: swordsmen, staff, sticks, chain. Also how slowly missions run |
 | `stakes.js` | Being pinned, sound rings, weather that comes from the campaign |
