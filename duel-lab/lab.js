@@ -3,7 +3,7 @@ const $=q=>document.querySelector(q),T=THREE,pi=Math.PI;
 const tint={Earth:'#ffb83f',Water:'#51b6ff',Air:'#8fffe8',Fire:'#ff5939'},team=['#65f2cd','#ff8477'];
 const settings={battle:['Match','1v1','1v2','1v3','1v4','2v3','4v4'],floor:['Terrain','Court','Gate','Pillars'],skill:['Squad skill','Veteran','Trained','Rookie'],element:['Your lead','Earth','Water','Fire','Air'],enemy:['Rival lead','Fire','Air','Water','Earth']};
 const help={Counter:'Draw an attack, defend and strike during recovery.',Pressure:'Close the gap and keep attacking while you have stamina.',Contain:'Stay outside striking distance and punish anyone who closes in.',Breakout:'Tap open ground to retreat there. Fighters stop attacking.',Collapse:'Concentrate attacks on the weakest rival.',Peel:'Attack the opponent closest to a wounded teammate.','Back to back':'Regroup in pairs to limit exposed angles.'};
-let directional=false,seed=91,game,frames,playing=false,cursor=0,rate=1,order='Counter',selected=0,zoom=false,last=0,acc=0,review=false;
+let seed=91,game,frames,playing=false,cursor=0,rate=1,order='Counter',selected=0,zoom=false,last=0,acc=0,review=false;
 for(const [id,[name,...values]] of Object.entries(settings)){
   $('nav').insertAdjacentHTML('beforeend','<label>'+name+'<select id="'+id+'">'+values.map(v=>'<option>'+v+'</option>').join('')+'</select></label>');
   $('#'+id).onchange=reset
@@ -107,13 +107,13 @@ function body(el){
     const f=frames[j],u=f.units[id],prev=frames[Math.max(0,j-1)].units[id];
     const k=u.pose,age=Math.max(0,(f.time-u.start)*60||0),wind=(u.until-u.start)*60;
     const loading=u.attack||u.form;
-    const lane=['Left','Top','Right'].indexOf(u.form?.lane||u.lane||'Top');
+    const kind=u.attack?.kind||u.lastMove||'side',hand=u.sign;
     let action=null;
-    if(loading)action={age,wind,end:wind+20,lane,kick:!!u.attack?.heavy};
-    if(['Kick','Strike','Cast'].includes(k))action={age:18+age,wind:18,end:18+wind,lane,kick:k==='Kick'};
+    if(loading)action={age,wind,end:wind+20,kind,hand,kick:!['wave','elbow'].includes(kind)};
+    if(['Kick','Strike','Cast'].includes(k))action={age:18+age,wind:18,end:18+wind,kind,hand,kick:!['wave','elbow'].includes(kind)};
     const vx=Math.max(-7,Math.min(7,(u.x-prev.x)*40)),vz=Math.max(-7,Math.min(7,(u.y-prev.y)*40));
     return rig.update({el:['Water','Fire','Air','Earth'].indexOf(el),x:u.x,z:u.y,h:u.h,vx,vz,hitX:vx,hitZ:vz,
-      impact:u.hit>0?u.hit:0,action,lane,dash:k==='Evade',guard:k==='Guard',stun:k==='Stagger'||k==='Reel'},j)
+      impact:u.hit>0?u.hit:0,action,dash:k==='Evade',guard:k==='Guard',stun:k==='Stagger'||k==='Reel'},j)
   }
   return {root,animate(u){
     if(!cursor||who!==u.id||cursor<atFrame||cursor>atFrame+6){
@@ -188,20 +188,15 @@ function draw(){
      arc(u,.68,u.h+2.22,u.h+2*pi-2.22,'#ff785e',3);
      for(const i of [-1,1])arc(u,.68,u.h+1.15*i,u.h+2.2*i,'#ffc665',2)
    }
-   if(u.attack)arc(u,u.attack.reach,u.h-.64,u.h+.64,'#ffce69',3);
+   
  }
  function light(x,y,r,c){
    const g=ctx.createRadialGradient(x,y,0,x,y,r);
    g.addColorStop(0,'#ffffff');g.addColorStop(.22,c);g.addColorStop(1,c+'00');
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,pi*2);ctx.fill()
  }
- if(f.manual&&f.units[0].hp&&!f.units[0].form){
-   const lead=f.units[0],side=['Left','Top','Right'].indexOf(lead.lane)-1;
-   const [x,y]=xy(lead.x+.42*Math.cos(lead.h+side*pi/2),lead.y+.42*Math.sin(lead.h+side*pi/2),side?1.2:1.72);
-   light(x,y,px*(lead.parry>t?.41:.21),tint[lead.el])
- }
  for(const u of f.units)if(u.hp&&u.form){
-   const n=['Left','Top','Right'].indexOf(u.form.lane)-1;
+   const n=u.sign;
    const [x,y]=xy(u.x+Math.cos(u.h+n*pi/2)*.54,u.y+Math.sin(u.h+n*pi/2)*.54,n?1.18:1.85);
    light(x,y,px*(.43+.1*Math.sin(t*21)),tint[u.el]);
    arc(u,.87,u.h-1.2,u.h-1.2+2.4*(t-u.start)/(u.until-u.start),tint[u.el],4)
@@ -256,25 +251,13 @@ function draw(){
     tags.push({x,v});
     ctx.fillStyle='#081321ed';ctx.fillRect(x-w/2,v-12,w,19);
     ctx.font='bold '+(big?11:10)+'px system-ui';ctx.textAlign='center';ctx.fillStyle=team[u.side];
-    ctx.fillText(u.form?u.form.lane:big?u.el+' · '+(u.attack?'Windup':u.role):u.el,x,v,w-4);
+    ctx.fillText(u.form?'Bend':big?u.el+' · '+(u.attack?'Windup':u.role):u.el,x,v,w-4);
     ctx.fillRect(x-w/2,v+4,w*u.hp/100,3)
  }
  const alive=i=>f.units.filter(o=>o.hp&&o.side===i).length;
  $('#score').innerHTML='<span style="color:'+team[0]+'">YOU '+alive(0)+'</span> / <span style="color:'+team[1]+'">'+alive(1)+' RIVALS</span>';
  $('#clock').textContent=(review?'Replay · ':'')+t.toFixed(1)+'s';
- const lead=f.units[0],inbound=f.shots.filter(q=>q.owner!==0&&Math.cos(q.h)*(lead.x-q.x)+Math.sin(q.h)*(lead.y-q.y)>0).sort((a,b)=>Math.hypot(a.x-lead.x,a.y-lead.y)-Math.hypot(b.x-lead.x,b.y-lead.y))[0];
- const incoming=inbound||f.units.find(o=>o.form?.target===0)?.form;
- $('#hands').hidden=!directional;
- $('#guide').hidden=!directional;
- $('#mode').textContent=directional?'Use classic':'Use directional';
- $('#incoming').textContent=!directional?'Classic squad simulation. ':!lead.hp?'Lead down':(f.manual?'Guard · '+lead.lane:'Auto guard')+'  /  '+(lead.form?'Shaping '+lead.form.lane:lead.exposed>t?'Exposed':incoming?'Incoming '+incoming.lane:lead.magic>t?'Cast in '+(lead.magic-t).toFixed(1)+'s':'Cast ready');
- for(const b of $('#hands').children){
-   const k=b.textContent;
-   b.classList.toggle('active',f.manual?lead.lane===k:k==='Auto');
-   b.classList.toggle('warn',incoming?.lane===k);
-   b.disabled=!!f.result||review||!lead.hp||k==='Cast'&&(lead.magic>t||lead.energy<20)
- }
- $('#toast').textContent=f.result||(incoming&&lead.hp?'Incoming · '+incoming.lane:null)||f.events[0]?.text||'Tap a fighter to inspect • bright arc faces forward';
+ $('#toast').textContent=f.result||f.events[0]?.text||'Tap a fighter to inspect their technique';
  $('#title').textContent=hero.el+' · '+(hero.hp?hero.pose:'Down');
  $('#title').style.color=team[hero.side];
  $('#bars').innerHTML=['Health','Stamina','Balance','Composure'].map((label,i)=>{
@@ -293,23 +276,15 @@ function draw(){
  }
 }
 function save(replace=false){
- const {units,walls,fx,events,time,result,order,point,shots,manual}=game;
- frames[replace?frames.length-1:frames.length]={manual,shots:shots.map(q=>({...q})),units:units.map(o=>({...o})),walls:walls.slice(),fx:fx.slice(),events:events.slice(),time,result,order,point};
+ const {units,walls,fx,events,time,result,order,point,shots}=game;
+ frames[replace?frames.length-1:frames.length]={shots:shots.map(q=>({...q})),units:units.map(o=>({...o})),walls:walls.slice(),fx:fx.slice(),events:events.slice(),time,result,order,point};
  cursor=frames.length-1
 }
 function reset(){
  if($('#battle').value[0]==='1'&&['Peel','Back to back','Collapse'].includes(order))order='Counter';
- game=sparring({directional,seed,...Object.fromEntries(Object.keys(settings).map(k=>[k,$('#'+k).value])),order});
+ game=sparring({seed,...Object.fromEntries(Object.keys(settings).map(k=>[k,$('#'+k).value])),order});
  frames=[];playing=review=false;acc=selected=0;save();draw()
 }
-$('#mode').onclick=()=>{directional=!directional;reset()};
-for(const b of $('#hands').children)b.onclick=()=>{
- if(review||game.result)return;
- if(!game.input(b.textContent)){
-   $('#incoming').textContent='Recovering or blocked · try again';return
- }
- save(true);draw()
-};
 function play(){if(!review&&game.result)reset();playing=!playing;draw()}
 $('#new').onclick=()=>{seed=Math.floor(Math.random()*100000);reset()};
 $('#play').onclick=play;$('#reset').onclick=reset;

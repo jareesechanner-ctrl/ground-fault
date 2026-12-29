@@ -4,16 +4,19 @@ Open index.html directly or serve this directory as static files. Three.js r149 
 
 ## Direct duel
 
-The first view is Classic. The defender automatically covers the front until stamina runs out. Directional requires matching the attack lane. In both, start a matching heavy in the last nine simulation frames to parry. A distant heavy launches a moving elemental wave. A close heavy kicks. Move forward before attacking to increase reach, momentum and guard pressure. Standing still restores energy. The thin white bar shows stamina.
+Your fighter guards automatically when facing a threat with enough stamina. A timed reversal turns away a strike or returns a wave. A hip throw beats an ordinary guard. Use a step to evade or cancel a bend. Stand still between exchanges to regain stamina.
 
-|Action|Player 1|Local player 2|
+| Action | Player 1 | Local player 2 |
 |---|---|---|
-|Move|WASD|Arrow keys|
-|Stance|J K L|1 2 3|
-|Light|U or left click|4|
-|Heavy / parry|I or right click|5|
-|Cancel heavy|E or O|6|
-|Dash|Space|Shift|
+| Move | WASD | Arrow keys |
+| Step | Space | Shift |
+| Strike | U or left click | 4 |
+| Bend | I or right click | 5 |
+| Hip throw | J | 1 |
+| Reverse | K | 2 |
+| Feint | E or O | 6 |
+
+Strike selects an elbow, sweep or side kick by distance. Water draws an opponent into throwing range. Fire uses a turning kick and drains stamina with heat on a clean hit. Air spins through a wide arc to push opponents back. Earth stomps, draining guard and knocking exposed fighters down.
 
 Player 2 uses the number row or number pad. Enter starts or pauses. R restarts. Use the touch stick and action pad on phones. Local 2P requires a keyboard. Watch CPU runs both AI controllers. Training adds speed vectors, phase labels, frame counts, foot contact markers and a live FPS meter. The last millisecond figure covers simulation and draw submission, not display latency.
 
@@ -21,13 +24,13 @@ Combat advances at 60 fixed steps per simulated second. The 96 × 96 Eulerian fi
 
 ## Squad lab
 
-Open squad.html to run the independent squad AI, compare terrains, change orders, test outnumbered fights and review replays. It shares the new pose solver but retains its own 40 Hz tactical rules, directional controls and element abilities. The gate limits entry to a single file. Retry keeps the seed. New seed varies the random sequence.
+Open squad.html to run the independent squad AI, compare terrains, change orders, test outnumbered fights and review replays. It shares the new pose solver but retains its own 40 Hz tactical rules, automatic bending and element abilities. The gate limits entry to a single file. Retry keeps the seed. New seed varies the random sequence.
 
 ## Verification
 
 Run these from the duel-lab directory with Node, without installing packages.
 
-- node combat.test.cjs tests guard timing, counter windows, deflection, cancels, impulse, floor interaction, planted feet and two CPU matches. Its benchmark excludes screen rendering.
+- node combat.test.cjs tests guard timing, counter windows, deflection, cancels, impulse, floor interaction, planted feet and two CPU matches. It also verifies a Tide Pull into a hip throw.
 - node test.cjs --balance runs squad match checks and compares 20 seeds per terrain and team size with Earth on Counter against a Fire-led team.
 
 No changes to the campaign or Dry Dock are required.

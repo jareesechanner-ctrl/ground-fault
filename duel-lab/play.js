@@ -1,7 +1,7 @@
 (()=>{
 const $=q=>document.querySelector(q),stage=court($('#world'),$('#ink'));
-const keys=new Set(),bindings={KeyJ:0,KeyK:1,KeyL:2,KeyU:'light',KeyI:'heavy',KeyE:'feint',KeyO:'feint',Space:'dash'};
-const two={Digit1:0,Digit2:1,Digit3:2,Digit4:'light',Digit5:'heavy',Digit6:'feint',ShiftRight:'dash',ShiftLeft:'dash'};
+const keys=new Set(),bindings={KeyJ:'throw',KeyK:'counter',KeyU:'light',KeyI:'heavy',KeyE:'feint',KeyO:'feint',Space:'dash'};
+const two={Digit1:'throw',Digit2:'counter',Digit4:'light',Digit5:'heavy',Digit6:'feint',ShiftRight:'dash',ShiftLeft:'dash'};
 const touch=[0,0],stick=$('#stick');
 let G,rig,poses,run=false,debug=false,speed=1,acc=0,last=0,drawn=0,frames=0,clock=0,measured=0,seed=415;
 const palette=['#47c5ff','#ff7957','#65ffd5','#ffc14d'];
@@ -18,17 +18,17 @@ function project(){
  $('#modal').hidden=run;
  const state=G.result?'Again':run?'Pause':G.t?'Resume':'Start';write('#pause',state);write('#start',state);
  if(!run&&!G.t)$('#start').textContent=G.mode===2?'Watch duel':'Start duel';
- for(const el of document.querySelectorAll('[data-cmd]'))el.classList.toggle('on',el.dataset.cmd===String(G.units[0].lane))
 }
 function reset(start=false){
- G=match($('#players').selectedIndex,!$('#rules').selectedIndex,[$('#first'),$('#second')].map(n=>Forms.indexOf(n.value)),seed);
+ G=match($('#players').selectedIndex,[$('#first'),$('#second')].map(n=>Forms.indexOf(n.value)),seed);
  rig=[puppet(),puppet()];poses=G.units.map((o,j)=>rig[j].update(o,0));run=start;acc=0;clear();
  for(const o of G.units){
   const node=$('#p'+o.id);node.style.setProperty('--c',palette[o.el]);
   node.innerHTML='<b style="color:var(--c)">'+Forms[o.el]+'</b><span id="stat'+o.id+'"></span><div class="meter"><i id="hp'+o.id+'"></i></div><div class="meter"><i id="st'+o.id+'"></i></div>'
  }
- $('#badge').textContent=(G.classic?'CLASSIC':'DIRECTIONAL')+'  /  01';
- $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1–6. See Controls.':G.mode===2?'Both fighters are CPU controlled.':G.classic?'Face the attack to guard. Step in for power.':'Match the lit lane. Time a heavy to redirect.';
+ const el=G.units[0].el;
+ $('#badge').textContent=Arts[el].toUpperCase();
+ $('#tip').textContent=G.mode===1?'P2 uses arrows, Shift and 1, 2, 4, 5, 6.':G.mode===2?'Both fighters are CPU controlled.':Arts[el]+' · '+['Pull them in, then throw.','Scorch their guard with a turning kick.','Spin them away to make space.','Stomp to knock them off their feet.'][el];
  project()
 }
 function clear(){keys.clear();touch.fill(0);stick.firstElementChild.style.transform='none'}
@@ -74,7 +74,7 @@ function drag(e){
 stick.onpointerdown=e=>{if(!run&&!G.t)toggle();pointer=e.pointerId;stick.setPointerCapture(pointer);drag(e)};
 stick.onpointermove=drag;
 stick.onlostpointercapture=()=>{pointer=null;touch.fill(0);stick.firstElementChild.style.transform='none'};
-for(const b of document.querySelectorAll('[data-cmd]'))b.onpointerdown=e=>{e.preventDefault();const k=b.dataset.cmd;action(0,k.length===1?+k:k)};
+for(const b of document.querySelectorAll('[data-cmd]'))b.onpointerdown=e=>{e.preventDefault();const k=b.dataset.cmd;action(0,k)};
 function fixed(){
  const [a,b]=G.units;
  if(G.mode!==2){a.dx=touch[0]+keys.has('KeyD')-keys.has('KeyA');a.dz=touch[1]+keys.has('KeyS')-keys.has('KeyW')}

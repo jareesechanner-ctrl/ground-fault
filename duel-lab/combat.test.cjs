@@ -3,46 +3,53 @@ global.THREE=require('./three.min.js');
 global.Currents=require('./flow.js');
 const match=require('./combat.js'),puppet=require('./movement.js');
 const ticks=(g,n)=>{for(let i=0;i<n;i++)g.step()};
-function pair(classic=false){
- const g=match(1,classic);
- g.units.forEach((o,i)=>{o.x=i?.65:-.65;o.z=0;o.h=i?Math.PI:0});
+function pair(d=1.05,el=0){
+ const g=match(1,[el,1]);
+ g.units.forEach((o,i)=>{o.x=i?d/2:-d/2;o.z=0;o.h=i?Math.PI:0});
  return g
 }
-{
- const g=pair();g.order(0,0);g.order(0,'light');ticks(g,11);
- assert.equal(g.units[0].phase,'Snap');assert.equal(g.units[1].hp,100);
- ticks(g,3);assert.ok(g.units[1].hp<100);assert.ok(g.stop);
- ticks(g,4);assert.equal(g.units[0].phase,'Recover')
-}
-for(const classic of [true,false]){
- const g=pair(classic);g.order(0,'light');ticks(g,14);
- assert.equal(g.units[1].hp,100);assert.ok(g.units[1].st<100);
+for(const [d,k] of [[1.04,'elbow'],[1.33,'sweep'],[1.8,'side']]){
+ const g=pair(d);g.order(0,'light');g.step();
+ const a=g.units[0].action;
+ assert.equal(a.kind,k);ticks(g,a.wind-1);assert.equal(g.units[1].hp,100);assert.ok(g.units[1].guard);
 }
 {
- const g=pair(true);g.order(0,0);g.order(0,'light');ticks(g,14);
- assert.equal(g.units[1].hp,100)
+ const g=pair();g.order(0,'throw');ticks(g,17);
+ assert.ok(g.units[1].toss);assert.equal(g.units[1].hp,86);ticks(g,25);
+ assert.ok(!g.units[1].toss&&g.units[1].x<g.units[0].x)
 }
 {
- const g=pair();g.order(0,'light');ticks(g,10);g.order(1,'heavy');ticks(g,4);
- assert.equal(g.msg,'Deflect');assert.ok(g.units[0].open)
+ const g=pair();g.order(0,'throw');ticks(g,10);g.order(1,'counter');ticks(g,7);
+ assert.equal(g.msg,'Reversal');assert.ok(g.units[0].open)
 }
-for(const key of ['dash','feint']){
- const g=match(1);g.order(0,'heavy');ticks(g,8);g.order(0,0);
- assert.equal(g.units[0].action.lane,0);g.order(0,key);ticks(g,1);
- assert.equal(g.units[0].action,null);assert.equal(!!g.units[0].dash,key==='dash')
+for(const k of ['dash','feint']){
+ const g=match(1);g.order(0,'heavy');ticks(g,8);g.order(0,k);g.step();
+ assert.equal(g.units[0].action,null);assert.equal(!!g.units[0].dash,k==='dash')
+}
+for(const [el,k] of ['wave','wheel','spin','stomp'].entries()){
+ const g=pair(1.55,el);g.order(0,'heavy');g.step();
+ const a=g.units[0].action;assert.equal(a.kind,k);g.units[1].st=0;g.units[1].open=60;ticks(g,a.wind-1);
+ const b=g.units[1];assert.ok(b.hp<100);
+ if(el===1)assert.ok(b.scorch);
+ if(el===2)assert.ok(b.vx>9);
+ if(el===3)assert.ok(b.reap)
 }
 {
- const g=match(1,false);g.order(0,'heavy');ticks(g,32);
- while(g.shots.length&&Math.hypot(g.shots[0].x-g.units[1].x,g.shots[0].z-g.units[1].z)>1.1)g.step();
- g.order(1,'heavy');ticks(g,7);assert.equal(g.shots[0]?.owner,1)
+ const g=pair(4);g.order(0,'heavy');ticks(g,21);assert.equal(g.shots.length,1);
+ ticks(g,25);assert.ok(g.units[1].vx<0);
+}
+{
+ const g=pair(4);g.order(0,'heavy');ticks(g,21);
+ for(let i=0;i<50&&g.shots.length&&g.units[1].x-g.shots[0].x>1.46;i++)g.step();
+ g.order(1,'counter');ticks(g,7);assert.equal(g.shots[0]?.owner,1)
 }
 {
  const g=match(1);g.units[0].dx=1;ticks(g,8);g.order(0,'heavy');g.step();
  assert.ok(g.units[0].action.drive>.6);
- g.units[0].dx=0;ticks(g,32);assert.ok(g.shots[0].speed>7);
+ g.units[0].dx=0;ticks(g,21);assert.ok(g.shots[0].speed>7);
 }
 {
- const g=match(1);g.order(0,'light');ticks(g,14);assert.ok(g.units[0].open);
+ const g=match(1);g.order(0,'light');ticks(g,18);assert.ok(g.units[0].open);
  const f=g.flow;f.splash(0,0,1,1,0,1,.8);f.splash(0,0,0,0,1,1,.8);f.step();
  assert.ok(f.steam.length);assert.ok(f.sample(0,0)[2]<.1)
 }
@@ -54,16 +61,20 @@ for(const key of ['dash','feint']){
  }
  assert.ok(locks>65);console.log('Ticks with at least one fixed foot',locks,'/ 84')
 }
-const times=[];
-for(const classic of [true,false]){
- const g=match(2,classic),rig=[puppet(),puppet()];
- for(let i=0;i<4000&&!g.result;i++){
-  const t=performance.now();g.step();for(const o of g.units){
-   const p=rig[o.id].update(o,g.t);
-   assert.ok(Number.isFinite(p.head.x+p.active.z+o.hp+o.st));assert.ok(o.st>=0&&o.st<=100)
-  }
-  times.push(performance.now()-t)
+for(let i=0;i<4;i++){
+ const g=match(2,[i,(i+1)%4]),rig=[puppet(),puppet()],moves=new Set();
+ for(let j=0;j<4000&&!g.result;j++){
+   g.step();for(const o of g.units){
+    const p=rig[o.id].update(o,g.t);
+    assert.ok(Number.isFinite(p.head.x+p.active.z+o.hp+o.st));assert.ok(o.st>=0&&o.st<=100)
+    if(o.action)moves.add(o.action.kind)
+   }
  }
- assert.ok(g.result);console.log(classic?'Classic':'Directional',g.result,g.t)
+ assert.ok(g.result);console.log(g.result,g.t,[...moves])
 }
-times.sort((a,b)=>a-b);console.log('Simulation + two rigs p95 (ms)',times[Math.floor(times.length*.95)].toFixed(3))
+{
+ const g=match(1);g.order(0,'heavy');ticks(g,68);
+ const [p,v]=g.units;assert.ok(Math.hypot(p.x-v.x,p.z-v.z)<1.28);
+ g.order(0,'throw');ticks(g,17);assert.equal(g.msg,'Hip throw');
+ console.log('Opening water pull into hip throw passed')
+}

@@ -30,10 +30,17 @@ function puppet(){
   if(Math.abs(angle)>1.7)angle-=Math.sign(angle)*Math.PI;
   pelvisAngle+=deltaSafe(o.h+angle*.78,pelvisAngle)*.21;
   const pf=vec(Math.cos(pelvisAngle),0,Math.sin(pelvisAngle)),ps=vec(-pf.z,0,pf.x);
-  const a=o.action,n=a?a.lane:o.lane,hand=n===0?-1:1;
+  const a=o.action,kind=a?.kind,hand=a?.hand||1;
+  const water=o.el===0,air=o.el===2,earth=o.el===3;
+  const stance=earth?.37:water?.31:air?.245:.265;
+  const pivot=kind==='spin'||kind==='wheel'||kind==='sweep';
   const load=a?sat(a.age/(a.wind-3)):0,fire=a?sat((a.age-a.wind+3)/3):0;
   const settle=a?sat(1-(a.age-a.wind)/(a.end-a.wind)):0;
   const snap=fire*settle*settle,coil=load*(1-fire),kick=a?.kick?snap:0;
+  const swing=a?Math.sin(sat((a.age-a.wind+7)/15)*Math.PI):0;
+  const rotation=kind==='spin'?Math.PI*2*sat((a.age-a.wind+12)/19)*hand:0;
+  const flight=o.toss?Math.sin(Math.PI*sat((32-o.reap)/20)):0;
+  const fall=o.reap?sat(o.reap/12)*(o.toss?1:sat((t-o.impact)/6)):0;
   const start=vec(o.x,0,o.z);
   if(o.impact&&o.impact!==impact){impact=o.impact;vel.add(vec(o.hitX*.021,0,o.hitZ*.021))}
   spring.addScaledVector(acc,.027).addScaledVector(v,.002).addScaledVector(lean,-.135).multiplyScalar(.72);
@@ -41,7 +48,7 @@ function puppet(){
   vel.addScaledVector(recoil,-.13).multiplyScalar(.78);recoil.add(vel).clampLength(0,.31);
   const aim=(j,push)=>{
    const sign=j*2-1;
-   const pt=add(add(start,ps,.208*sign),pf,-.214*sign);
+   const pt=add(add(start,ps,stance*sign),pf,-(earth?.18:.32)*sign);
    if(push)pt.addScaledVector(v,Math.min(.123,.48/(speed||1)));
    pt.y=.069;return pt
   };
@@ -61,9 +68,10 @@ function puppet(){
   }
   const base=add(start,ps,(step-.5)*.054*bob);
   base.y=.724+.03*bob-.095*coil-.07*(o.dash?1:0)-.105*(o.stun?1:0)+.019*Math.sin(t*.078);
+  base.y+=flight*.65-.41*fall-(earth?.09:0)-(kind==='sweep'?.19*swing:0)+(kind==='spin'?.28*swing:0);
   const spine=add(add(add(base,f,.073+snap*.18-kick*.36),lean),recoil);
-  spine.y+=.485-.09*lean.length()-.06*coil;
-  const twist=(coil*.83-snap*.89)*hand-.24+Math.sin(t*.18)*speed*.019;
+  spine.addScaledVector(f,-.55*fall);spine.y+=.485-.42*fall-.09*lean.length()-.06*coil;
+  const twist=rotation+(coil*.83-snap*.89)*hand-(earth?.12:water?.67:.48)+Math.sin(t*.18)*speed*.019;
   const across=vec(-Math.sin(o.h+twist),0,Math.cos(o.h+twist));
   const neck=add(spine,f,.05);neck.y+=.143;
   const head=add(add(neck,f,.055),recoil,.32);head.y+=.14;
@@ -81,9 +89,15 @@ function puppet(){
   for(let j=0;j<2;j++){
    const sign=j*2-1,active=sign===hand,hip=add(base,ps,.137*sign),shoulder=add(spine,across,.305*sign);
    const boot=feet[j].p.clone();
+   if(fall){const down=add(add(base,f,.67),s,sign*.25);down.y=.08+flight*1.2;boot.lerp(down,fall)}
    if(active&&a?.kick){
-    const target=add(hip,f,.93);target.y=1.02;
-    boot.lerp(add(hip,f,.45),coil*.73);boot.lerp(target,kick)
+    const chamber=add(add(hip,f,.24),s,sign*.17);
+    chamber.y=kind==='sweep'?.135:.68;
+    const angle=pivot?sign*Math.max(-1.55,Math.min(1.55,(a.wind-a.age)*.18)):0;
+    const target=add(add(hip,f,Math.cos(angle)*.94),s,Math.sin(angle)*.94);
+    target.y=kind==='sweep'?.16:kind==='wheel'?1.31:1.02;
+    if(kind==='stomp'){target.copy(add(hip,f,.5));target.y=.06}
+    boot.lerp(chamber,coil).lerp(target,pivot?swing:kick)
    }
    const reach=boot.clone().sub(hip);
    if(reach.length()>1.04&&!kick){
@@ -95,19 +109,32 @@ function puppet(){
    stick(hip,knee,.15,'trouser');stick(knee,boot,.11,'shin');
    stick(boot,add(boot,pf,.174),.094,'dark');boots.push(boot);
    ball(shoulder,.167,'coat');
-   const guard=o.guard?1:0;
-   const palm=add(add(shoulder,f,j?.37:.465),s,-sign*(.088+.081*guard));
-   palm.y=spine.y+.067+.176*guard+(active&&n===1?.105:0);
-   if(active&&a&&!a.kick){
-    const chamber=add(add(shoulder,f,-.04),s,sign*.122);chamber.y-=.184;
-    const target=add(add(shoulder,f,.81),s,-.19*sign);target.y+=n===1?.107:-.04;
-    palm.lerp(chamber,coil).lerp(target,snap)
+   const front=sign===-1;
+   const palm=add(add(shoulder,f,front?.56:.12),s,sign*(water?.23:.12));
+   palm.y=spine.y+(front?.01:-.32)+Math.sin(t*.066+j)*.036;
+   if(earth)palm.addScaledVector(f,.12);
+   if(air)palm.addScaledVector(s,.23*sign);
+   if(o.guard||o.parry){
+     palm.copy(add(add(shoulder,f,.49),s,-sign*.23));
+     palm.y+=sign*.17;
+     if(o.parry)palm.addScaledVector(s,.52*Math.sin((11-o.parry)*.38));
+   }else if(kind==='wave'||kind==='reap'||kind==='stomp'){
+     const ready=add(add(shoulder,s,.41*sign),f,-.12);ready.y-=kind==='stomp'?-.46:.29;
+     const thrust=add(add(shoulder,f,.69),s,-.22*sign);thrust.y+=kind==='stomp'?-.39:.05;
+     palm.lerp(ready,coil).lerp(thrust,snap);
+     if(kind==='reap'&&a.age>=a.wind)palm.addScaledVector(s,-hand*.56*Math.sin((a.age-a.wind)/26*Math.PI));
+   }else if(a?.kick){
+     palm.lerp(add(add(shoulder,across,.67*sign),f,-.12),Math.max(coil,snap,swing))
+   }else if(active&&a){
+     const target=add(add(shoulder,f,.5),s,-.38*sign);target.y+=.15;
+     palm.lerp(add(shoulder,s,sign*.33),coil).lerp(target,snap)
    }
    if(o.stun)palm.addScaledVector(recoil,-.72);
    if(o.dash)palm.addScaledVector(v,-.065);
    const elbow=joint(shoulder,palm,add(vec(0,-1,0),s,sign*.84),.398);
+   if(kind==='elbow'&&active)elbow.lerp(add(shoulder,f,.45),snap);
    stick(shoulder,elbow,.113,'coat');stick(elbow,palm,.091,'skin');
-   stick(mix(elbow,palm,.49),palm,.103,'trim');ball(palm,.109,'dark');
+   stick(mix(elbow,palm,.49),palm,.103,'trim');ball(palm,.084,'skin');stick(palm,add(palm,a?.kick?s:f,a?.kick?.095*sign:.104),.061,'skin');
    hands.push(palm);tail(j+1,mix(elbow,palm,.71),.093,.73)
   }
   stick(add(base,ps,-.14),add(base,ps,.14),.158,'trouser');
@@ -119,7 +146,7 @@ function puppet(){
   ball(hair,.204,'hair');stick(add(head,vec(0,.051,0)),add(head,vec(0,.092,0)),.207,'trim');
   if(o.el===0||o.el===2)ball(add(hair,f,-.18),.119,'hair');
   tail(3,add(hair,f,-.16),.127,.49);
-  return points={seg,dots,cloth,hands,boots,base,head,active:hands[hand===1?1:0],snap,coil}
+  return points={seg,dots,cloth,hands,boots,base,head,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
  }
  return {update}
 }

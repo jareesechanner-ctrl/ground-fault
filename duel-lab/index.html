@@ -4,8 +4,7 @@
 <main>
 <header><div class="brand"><svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 30 15 9h14L15 38h15l12-23M2 37h6M36 9h8"/></svg><div><small>GROUND FAULT</small><h1>Duel Lab</h1></div></div>
 <div class="tools"><button id="training" aria-pressed="false">Training</button><a href="squad.html">Squad lab</a></div></header>
-<nav><label>FIGHT<select id="players"><option>1P vs CPU</option><option>Local 2P</option><option>Watch CPU</option></select></label><label>DEFENCE<select id="rules"><option>Classic</option><option>Directional</option></select></label>
-<label>PLAYER 1<select id="first"><option>Water</option><option>Fire</option><option>Air</option><option>Earth</option></select></label>
+<nav><label>FIGHT<select id="players"><option>1P vs CPU</option><option>Local 2P</option><option>Watch CPU</option></select></label><label>PLAYER 1<select id="first"><option>Water</option><option>Fire</option><option>Air</option><option>Earth</option></select></label>
 <label>RIVAL<select id="second"><option>Fire</option><option>Water</option><option>Air</option><option>Earth</option></select></label></nav>
 <section id="arena">
 <canvas id="world"></canvas><canvas id="ink" aria-label="Duel court"></canvas>
@@ -14,13 +13,13 @@
 <div id="modal"><strong id="result"></strong><button id="start">Start duel</button></div>
 </section>
 <div class="bar"><div class="tools"><button id="pause">Start</button><button id="restart">Restart</button><button id="speed">1×</button></div><span id="tip"></span><button id="guide">Controls</button></div>
-<div id="touch"><div id="stick"><i></i></div><div class="pad"><button data-cmd="0">Left</button><button data-cmd="1">Centre</button><button data-cmd="2">Right</button><button data-cmd="dash">Dash</button><button data-cmd="light">Light</button><button data-cmd="heavy">Heavy</button><button data-cmd="feint">Feint</button></div></div>
-<section id="keys"><div><b>Move</b><kbd>W A S D</kbd><b>Dash</b><kbd>Space</kbd></div><div><b>Guard</b><kbd>J K L</kbd><b>Feint</b><kbd>E / O</kbd></div><div><b>Light</b><kbd>U</kbd><b>Heavy / parry</b><kbd>I</kbd></div></section>
+<div id="touch"><div id="stick"><i></i></div><div class="pad"><button data-cmd="light">Strike</button><button data-cmd="heavy">Bend</button><button data-cmd="throw">Throw</button><button data-cmd="dash">Step</button><button data-cmd="counter">Reverse</button><button data-cmd="feint">Feint</button></div></div>
+<section id="keys"><div><b>Move</b><kbd>W A S D</kbd><b>Step</b><kbd>Space</kbd></div><div><b>Strike</b><kbd>U</kbd><b>Bend</b><kbd>I</kbd></div><div><b>Throw</b><kbd>J</kbd><b>Reverse</b><kbd>K</kbd><b>Feint</b><kbd>E</kbd></div></section>
 <dialog><h2>Fight controls</h2>
-<p>Move with WASD. You always face your rival. Step in as you strike for extra range and impact. Tap Space with a direction to dash. Space alone slips sideways.</p>
-<p>J, K and L select left, centre and right. U or left click strikes. I or right click throws a heavy kick up close or launches a wave from range. Change lane, press E or O, or dash during the wind-up to change or cancel the heavy.</p>
-<p>Classic guards automatically from the front. Directional requires matching the incoming lane. In either mode, match the lane and start a heavy within nine simulation frames of contact to deflect. The lit arc shows the lane.</p>
-<p><b>Local 2P</b> uses one keyboard. Player two moves with arrows, dashes with Shift, guards with 1 / 2 / 3, strikes with 4 / 5 and feints with 6. The number row and keypad both work.</p>
-<p>Enter starts or pauses. R resets. Training shows movement, recovery and live frame rate. Changing a fighter or mode resets the round.</p>
+<p>Move with WASD. Leave your hands free to guard automatically from the front. Stand still to recover stamina. Space steps out of danger.</p>
+<p><b>U / left click · Strike</b> uses an elbow inside, a low sweep at mid-range or a side kick at the edge of reach. Step in to add force.</p>
+<p><b>I / right click · Bend</b> channels your element through your body. Water pulls a rival closer. Fire kicks up a scorching arc. Air spins opponents away. Earth knocks them off their feet with a stomp. Cancel early with E or a step.</p>
+<p><b>J · Throw</b> beats a stationary guard at close range. <b>K · Reverse</b> just before impact to turn a strike aside or send a wave back. A missed reversal leaves you exposed.</p>
+<p>Player two moves with arrows. Shift steps, 1 throws, 2 reverses, 4 strikes, 5 bends and 6 feints. Enter pauses or starts. R restarts.</p>
 <button id="close">Close</button></dialog>
 </main><script src="three.min.js"></script><script src="flow.js"></script><script src="combat.js"></script><script src="movement.js"></script><script src="court.js"></script><script src="play.js"></script></body></html>

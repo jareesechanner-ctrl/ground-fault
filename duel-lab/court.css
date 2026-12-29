@@ -33,8 +33,8 @@ kbd{border:1px solid #394862;border-radius:4px;padding:4px 7px;color:#fff;backgr
 #touch{display:flex;justify-content:space-evenly;gap:12px;touch-action:none;user-select:none;-webkit-user-select:none}#keys{display:none}
 #stick{width:102px;height:102px;border:1px solid #485f7c;border-radius:50%;background:radial-gradient(#2f4865,#101926);position:relative;flex:none}
 #stick i{position:absolute;width:44%;height:44%;left:28%;top:28%;border-radius:50%;background:#607997;border:1px solid #cad9ed}
-.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:min(360px,69%)}.pad button{padding:12px 2px;font-size:12px}
-.pad button:nth-child(2){grid-column:span 2}.pad button.on{background:#246954;color:white}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:min(360px,69%)}.pad button{padding:12px 2px;font-size:12px}
+.pad button:nth-child(2){background:#225850;border-color:#53c8a4}.pad button.on{background:#246954;color:white}
 #tip{display:none}#arena{height:clamp(300px,calc(100dvh - 365px),670px)}
 }
 @media(max-width:620px){
