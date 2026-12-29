@@ -4,6 +4,10 @@ const Forms=['Water','Fire','Air','Earth'],Arts=['Tide pull','Flame wheel','Cycl
 const cap=(x,a,b)=>Math.max(a,Math.min(b,x)),distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const yaw=(a,b)=>Math.atan2(b.z-a.z,b.x-a.x);
 const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+// Swept capsule vs circle: one continuous contact, independent of the dye grid.
+const capsule=(a,b,v,r)=>{const dx=b.x-a.x,dz=b.z-a.z,k=cap(((v.x-a.x)*dx+(v.z-a.z)*dz)/Math.max(1e-9,dx*dx+dz*dz),0,1);return Math.hypot(v.x-a.x-dx*k,v.z-a.z-dz*k)<=r};
+const geometry=(o,a)=>({x:o.x,z:o.z,h:a.h,r:(a.heavy?[1.75,2.02,2.22,1.83][o.el]:{sweep:1.65,elbow:1.29,side:1.93,reap:1.28}[a.kind])+a.drive*.32,angle:a.kind==='spin'?Math.PI:['sweep','wheel'].includes(a.kind)?1.37:.83});
+const sector=(shape,v)=>{const d=distance(shape,v),ang=cap(delta(yaw(shape,v),shape.h),-shape.angle,shape.angle),h=shape.h+ang,k=cap(d*Math.cos(delta(yaw(shape,v),h)),0,shape.r);return Math.hypot(v.x-shape.x-Math.cos(h)*k,v.z-shape.z-Math.sin(h)*k)<=.33};
 function match(mode=0,types=[0,1],seed=421){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const makeRig=typeof module==='undefined'?puppet:require('./movement.js');
@@ -11,12 +15,13 @@ function match(mode=0,types=[0,1],seed=421){
  const flow=new Currents(),units=types.map((el,id)=>({
   id,el,x:id?2.05:-2.05,z:id?-.48:.48,h:id?Math.PI-.23:-.23,vx:0,vz:0,dx:0,dz:0,
   hp:100,st:100,tether:0,reap:0,turn:1,action:null,open:0,stun:0,guard:0,dash:0,lock:0,
-  parry:0,queued:null,think:8,circle:id?1:-1,plan:'Read',hitX:0,hitZ:0,phase:'Ready',
+  parry:0,parrySuccess:0,guardHeld:false,state:'Neutral',queued:null,think:8,circle:id?1:-1,plan:'Read',hitX:0,hitZ:0,phase:'Ready',
   scorch:0,impact:0
  }));
- const shots=[],fx=[],walls=[],G={units,flow,shots,fx,walls,t:0,trauma:0,msg:'',expires:0,result:'',step,order,mode};
+ const shots=[],fx=[],walls=[],G={units,flow,shots,fx,walls,t:0,trauma:0,msg:'',expires:0,result:'',step,order,mode,guard:(id,held)=>{if(units[id])units[id].guardHeld=!!held},hitstop:0,impactSeq:0,impactKind:'',contact:null};
  G.poses=units.map((o,i)=>rigs[i].update(o,0));
  function event(text){G.msg=text;G.expires=G.t+52}
+ function stop(kind,h,x,z){G.hitstop=Math.max(G.hitstop,({hit:4,guard:4,counter:6,parry:7})[kind]);G.impactMs=Math.max(G.impactMs||0,({hit:60,guard:60,counter:90,parry:110})[kind]);G.impactSeq++;G.impactKind=kind;G.contact={x,z,h};G.trauma=kind==='parry'?.92:kind==='counter'?.8:kind==='guard'?.24:.53}
  function flash(x,z,el,kind='hit'){
    fx.push({x,z,el,kind,t:G.t});if(fx.length>36)fx.shift()
  }
@@ -28,24 +33,24 @@ function match(mode=0,types=[0,1],seed=421){
  function intent(o,v){
   if(o.st<22)o.rest=true;else if(o.st>58)o.rest=false;
   const d=distance(o,v),a=v.action,low=o.rest;
-  const preferred=[2.05,1.42,2.48,2.65][o.el];
+  const preferred=[3.45,2.7,4.05,3.2][o.el];
   if(o.think--<=0){
-   o.think=6+(rand()*7|0);
+   o.guardHeld=false;o.think=6+(rand()*7|0);
    if(rand()<.17)o.circle*=-1;
    const incoming=shots.find(q=>q.owner!==o.id&&distance(o,q)<2.45);
    const threat=incoming||(a&&a.age<a.wind&&a.age>5&&d<2.8?a:null);
    if(o.action){
      if(o.action.heavy&&o.action.age<o.action.wind-9&&v.dash&&rand()<.6)order(o.id,'feint')
    }else if(threat){
-     o.plan='Read';
+     o.plan='Read';o.guardHeld=true;
      if(!low&&(incoming||threat.wind-threat.age<=9)&&rand()<.52)order(o.id,'counter');
      else if(!low&&rand()<.27)order(o.id,'dash')
    }else if(low)o.plan='Breathe';
    else{
     o.plan=v.open||v.stun?'Punish':d>1.48?'Approach':'Circle';
     if(d<1.36&&(!v.action||v.open)&&rand()<.46)order(o.id,'throw');
-    else if(d<1.9&&rand()<.7)order(o.id,rand()<.36?'heavy':'light');
-    else if(d>1.93&&d<5.8&&rand()<.32&&o.st>36)order(o.id,'heavy')
+    else if(d<1.78&&rand()<.7)order(o.id,rand()<.36?'heavy':'light');
+    else if(d>1.8&&d<5.8&&rand()<.65&&o.st>36)order(o.id,'heavy')
    }
   }
   const h=yaw(o,v),advance=low?-.9:o.plan==='Read'?0:d>preferred+.18?1:d<preferred-.38?-.68:0;
@@ -58,14 +63,14 @@ function match(mode=0,types=[0,1],seed=421){
  function command(o,v){
   const q=o.queued;if(!q)return;
   if(q.end<G.t){o.queued=null;return}
-  if(o.stun||o.dash||o.open||o.guard||o.parry)return;
+  if(o.stun||o.dash||o.open||o.guard||o.parry||o.parrySuccess>3)return;
   const k=q.k,a=o.action;
   if(a){
     if(!a.heavy||a.age>=a.wind-5||!['feint','dash'].includes(k))return;
     if(k==='dash'&&o.st<15)return;
     o.action=null;o.parry=0;event('Feint');o.lock=4
   }
-  o.queued=null;
+  o.queued=null;o.parrySuccess=0;
   if(k==='dash'&&o.st>=15){
    const h=Math.hypot(o.dx,o.dz)>.1?Math.atan2(o.dz,o.dx):o.h+Math.PI*.5;
    const speed=[7.3,8.3,9.6,6.4][o.el];
@@ -81,9 +86,9 @@ function match(mode=0,types=[0,1],seed=421){
    flash(o.x,o.z,o.el,'dash');return
   }
   if(k==='feint'||o.lock)return;
-  if(k==='counter'){
+  if(k==='counter'||k==='heavy'&&o.guardHeld){
    if(o.st<8)return;
-   o.st-=8;o.parry=11;o.lock=24;return
+   o.st-=8;o.parry=9;o.lock=24;return
   }
   const heavy=k==='heavy',grab=k==='throw',cost=heavy?22:grab?15:9;
   if(o.st<cost)return;
@@ -100,10 +105,12 @@ function match(mode=0,types=[0,1],seed=421){
  }
  function impact(o,v,a,q=null){
   const h=q?q.h:a.h,dir=Math.abs(delta(v.h,h+Math.PI));
-  const can=dir<1.39&&!v.stun&&!v.open&&!v.dash;
+  const pt={x:v.x-Math.cos(h)*.33,z:v.z-Math.sin(h)*.33};
+  const startup=!!v.action&&v.action.age<v.action.wind;
+  const can=dir<1.39&&!v.stun&&!v.open&&!v.dash&&!v.parrySuccess;
   if(can&&v.parry){
-   v.action=null;v.parry=0;v.guard=8;v.lock=8;v.st=Math.min(100,v.st+8);
-   G.trauma=.52;event(q?'Redirect':'Reversal');flash(v.x,v.z,v.el,'parry');
+   v.action=null;v.parry=0;v.guard=0;v.parrySuccess=7;v.lock=0;v.st=Math.min(100,v.st+8);
+   stop('parry',h,pt.x,pt.z);event(q?'Redirect':'Reversal');flash(pt.x,pt.z,v.el,'parry');o.open=25;o.action=null;o.parry=o.guard=o.parrySuccess=0;o.stun=10;
    if(q&&q.bounce<2){
      q.bounce++;q.owner=v.id;q.h=yaw(v,o);q.curve=0;q.speed*=1.14;q.life=55;q.power*=1.12;
      q.x=v.x+Math.cos(q.h)*.65;q.z=v.z+Math.sin(q.h)*.65;return 'return'
@@ -114,18 +121,18 @@ function match(mode=0,types=[0,1],seed=421){
   const force=q?q.power:1+a.drive*.48;
   const el=q?q.el:o.el;
   const cost=(a.heavy?(el===3?38:25):a.kind==='sweep'?18:11)*force;
-  const block=can&&!v.action&&v.st>=cost;
-  if(block){v.guard=9;v.st-=cost;event('Guard');flash(v.x,v.z,v.el,'guard')}
+  const block=can&&!v.action&&v.guardHeld&&v.st>=cost;
+  if(block){v.guard=9;v.st-=cost;event('Guard');flash(pt.x,pt.z,v.el,'guard');stop('guard',h,pt.x,pt.z);o.vx-=Math.cos(h)*1.2;o.vz-=Math.sin(h)*1.2}
   else{
-   const broken=can&&!v.action&&v.st<cost;
+   const broken=can&&!v.action&&v.guardHeld&&v.st<cost;
    const off=!!v.open||Math.hypot(v.vx,v.vz)>2.7;
-   const power=(a.heavy?[15,21,13,19][el]:a.kind==='side'?12:9)*force;
+   const power=(a.heavy?[15,21,13,19][el]:a.kind==='side'?12:9)*force*(startup?1.3:1);
    v.hp=Math.max(0,v.hp-Math.round(power));v.stun=(a.heavy?17:9)+(off?8:0)+(broken?7:0);
-   v.action=null;v.parry=v.dash=v.open=0;v.st=Math.max(0,v.st-(broken?cost:4));
-   event(broken?'Guard broken':off?'Counter hit':a.heavy?Arts[el]:a.name);
-   flash(v.x,v.z,o.el);G.trauma=a.heavy?.75:.23
+   v.action=null;v.parry=v.dash=v.open=v.guard=v.parrySuccess=0;v.st=Math.max(0,v.st-(broken?cost:4));
+   event(startup?'Counter hit':broken?'Guard broken':a.heavy?Arts[el]:a.name);
+   flash(pt.x,pt.z,el,startup?'counter':'hit');stop(startup?'counter':'hit',h,pt.x,pt.z)
   }
-  let push=(block?1.6:a.heavy?6.2:3.7)*force;
+  let push=(block?1.6:a.heavy?6.2:3.7)*force*(startup?1.34:1);
   if(a.heavy){
    if(el===0&&distance(o,v)>1.5){
     v.tether=block?24:32;push=-6;event('Tide pull')
@@ -141,14 +148,16 @@ function match(mode=0,types=[0,1],seed=421){
  }
  function strike(o,v,a){
   const {h,heavy,drive,kind}=a,dx=Math.cos(h),dz=Math.sin(h);
-  const reach=(heavy?[1.75,2.02,2.22,1.83][o.el]:{sweep:1.65,elbow:1.29,side:1.93,reap:1.28}[kind])+drive*.32;
-  const hit=distance(o,v)<=reach&&Math.abs(delta(yaw(o,v),h))<(kind==='spin'?Math.PI:kind==='sweep'||kind==='wheel'?1.37:.83);
+  const shape=geometry(o,a),reach=shape.r;
+  const cast=heavy&&['spear','vortex','fissure'].includes(kind);
+  if(!cast)G.activeHitboxes.push({...shape,id:o.id});
+  const hit=sector(shape,v)&&!cast;
   const x=o.x+.55*dx,z=o.z+.55*dz;
   if(kind==='reap'&&hit&&!v.dash&&!v.parry&&!v.reap){
     v.action=null;v.guard=v.parry=v.tether=0;v.reap=32;v.stun=37;v.impact=G.t;
     v.toss={x:o.x,z:o.z,h:yaw(o,v),sign:o.turn};
     v.hp=Math.max(0,v.hp-14);v.st=Math.max(0,v.st-9);v.vx=v.vz=0;
-    event('Hip throw');flash(x,z,o.el);return
+    event('Hip throw');flash(v.x,v.z,o.el);stop('hit',h,v.x,v.z);return
   }
   const wide=kind==='spin'||kind==='wheel'||kind==='sweep';
   const sweep=kind==='spin'?Math.PI:wide?1.42:.64;
@@ -175,8 +184,9 @@ function match(mode=0,types=[0,1],seed=421){
    q.h+=(q.curve||0)*Math.cos(q.age*.105)*.10;
    if(q.el===2)q.r=Math.min(1.03,q.r+.018);
    const dx=Math.cos(q.h),dz=Math.sin(q.h);
-   q.x+=dx*q.speed/60;q.z+=dz*q.speed/60;
-   if(walls.some(w=>Math.hypot(q.x-w.x,q.z-w.z)<w.r+q.r&&(q.kind!=='fissure'||w.owner!==q.owner))){q.dead=true;flash(q.x,q.z,3,'parry');event('Stone cover blocks cast');continue}
+   const before={x:q.x,z:q.z};q.x+=dx*q.speed/60;q.z+=dz*q.speed/60;
+   q.prev=before;
+   if(walls.some(w=>capsule(before,q,w,w.r+q.r)&&(q.kind!=='fissure'||w.owner!==q.owner))){q.dead=true;flash(q.x,q.z,3,'parry');event('Stone cover blocks cast');continue}
    if(q.el===3&&q.age%11===0&&walls.length<6&&units.every(o=>distance(o,q)>1.03)&&walls.every(w=>distance(w,q)>.78)){walls.push({x:q.x,z:q.z,r:.38,owner:q.owner,end:G.t+112});flash(q.x,q.z,3,'stone')}
    if(q.el===2)for(let j=0;j<8;j++){const a=j*Math.PI/4;flow.splash(q.x+Math.cos(a)*q.r,q.z+Math.sin(a)*q.r,Math.cos(a)*2.2,Math.sin(a)*2.2,2,.18,.34)}
    flow.splash(q.x,q.z,dx*2.7,dz*2.7,q.el,.72,q.r+.34);
@@ -186,7 +196,7 @@ function match(mode=0,types=[0,1],seed=421){
     flow.splash(q.x,q.z,0,0,p.el,1,.8);break
    }
    if(q.dead)continue;
-   if(distance(q,v)<.33+q.r)q.dead=impact(o,v,{heavy:true},q)!=='return';
+   if(!v.dash&&capsule(before,q,v,.33+q.r))q.dead=impact(o,v,{heavy:true},q)!=='return';
    else if(--q.life<=0||Math.abs(q.x)>6.4||Math.abs(q.z)>5.15){
     q.dead=true;if(!q.bounce){o.open=24;o.st=Math.max(0,o.st-9);event('Miss · exposed')}
    }
@@ -234,8 +244,9 @@ function match(mode=0,types=[0,1],seed=421){
    o.vx+=(o.dx*run-o.vx)*response;o.vz+=(o.dz*run-o.vz)*response;
    if(Math.hypot(u,w)>1.2){o.vx+=u*.049;o.vz+=w*.049}
   }
-  if(!a&&!o.stun)o.h+=cap(delta(yaw(o,v),o.h),-.19,.19);
-  if(a&&!a.kick&&a.age===a.wind-3){o.vx+=Math.cos(a.h)*3.4;o.vz+=Math.sin(a.h)*3.4}
+  if(!a&&!o.stun&&!o.guardHeld)o.h+=cap(delta(yaw(o,v),o.h),-.19,.19);
+  if(a&&a.age===a.wind-3&&!['spear','vortex','fissure'].includes(a.kind)&&distance(o,v)<2.1){const assist=Math.min(3.4,Math.max(0,(distance(o,v)-.98)*4));o.vx+=Math.cos(a.h)*assist;o.vz+=Math.sin(a.h)*assist}
+  if(o.guardHeld&&!a){o.vx*=.6;o.vz*=.6}
   const ox=o.x,oz=o.z;
   o.x+=o.vx/60;o.z+=o.vz/60;
   for(const b of walls){const d=distance(o,b);if(d<b.r+.39){const h=yaw(b,o);o.x=b.x+Math.cos(h)*(b.r+.39);o.z=b.z+Math.sin(h)*(b.r+.39);if(distance(o,b)<.1){o.x=ox;o.z=oz}}}
@@ -245,12 +256,13 @@ function match(mode=0,types=[0,1],seed=421){
  }
  function step(){
   if(G.result)return;
-  G.t++;G.trauma*=.79;
+  if(G.hitstop>0){G.hitstop--;return}
+  G.activeHitboxes=[];G.impactMs=0;G.t++;G.trauma*=.79;
   for(let i=walls.length-1;i>=0;i--)if(G.t>walls[i].end)walls.splice(i,1);
   while(fx.length&&G.t-fx[0].t>25)fx.shift();
   for(const o of units){
    if(o.parry===1)o.open=12;
-   for(const k of ['tether','open','stun','guard','dash','lock','parry','reap','scorch'])if(o[k])o[k]--;
+   for(const k of ['tether','open','stun','guard','dash','lock','parry','parrySuccess','reap','scorch'])if(o[k])o[k]--;
    const v=units[1-o.id];
    if(mode===2||mode===0&&o.id)intent(o,v);
    command(o,v);move(o,v)
@@ -261,11 +273,11 @@ function match(mode=0,types=[0,1],seed=421){
    p.x-=Math.cos(h)*k;p.z-=Math.sin(h)*k;r.x+=Math.cos(h)*k;r.z+=Math.sin(h)*k
   }
   for(const o of units){o.x=cap(o.x,-6,6);o.z=cap(o.z,-4.75,4.75)}
-  // Alternate priority on a shared impact tick.
+  // Advance every telegraph together, then resolve shared active frames in a stable alternating order.
+  for(const o of units)if(o.action)o.action.age++;
   for(const i of G.t%2?[0,1]:[1,0]){
    const o=units[i],a=o.action;
    if(a){
-    a.age++;
     if(a.age===a.wind)strike(o,units[1-i],a);
     if(a.age>=a.end)o.action=null
    }
@@ -305,10 +317,11 @@ function match(mode=0,types=[0,1],seed=421){
   if(G.t%2===0)flow.step();
   for(const o of units){
    const a=o.action;
+   o.state=o.parrySuccess?'ParrySuccess':o.stun||o.reap?'HitStun':o.guard?'BlockStun':o.open?'Recovery':a?a.age<a.wind?'Startup':a.age===a.wind?'Active':'Recovery':'Neutral';
    o.phase=o.reap?'Fall':o.parry?'Redirect':o.stun?'Hit':o.dash?(o.dash>=11?'Sink':o.dash<=2?'Plant':'Pivot'):o.guard?'Block':o.open?'Exposed':a?.kick?G.poses[o.id].kickPhase:a?a.age<a.wind-3?'Load':a.age<=a.wind?'Snap':'Recover':Math.hypot(o.vx,o.vz)>.38?'Step':'Ready'
   }
   if(!p.hp||!r.hp||G.t>=3600)G.result=p.hp===r.hp?'Draw':(p.hp>r.hp?'P1':mode===0?'CPU':'P2')+' wins'
  }
  return G
 }
-if(typeof module!=='undefined')module.exports=match
+if(typeof module!=='undefined'){module.exports=match;module.exports.geometry=geometry;module.exports.capsule=capsule;module.exports.sector=sector}

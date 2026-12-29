@@ -3,7 +3,7 @@
 <body>
 <main>
 <header><div class="brand"><svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 30 15 9h14L15 38h15l12-23M2 37h6M36 9h8"/></svg><div><small>GROUND FAULT</small><h1>Duel Lab</h1></div></div>
-<div class="tools"><button id="training" aria-pressed="false">Training</button><a href="squad.html">Squad lab</a></div></header>
+<div class="tools"><button id="training" aria-pressed="false">Hitboxes · H</button><a href="squad.html">Squad lab</a></div></header>
 <nav><label>FIGHT<select id="players"><option>1P vs CPU</option><option>Local 2P</option><option>Watch CPU</option></select></label><label>PLAYER 1<select id="first"><option>Water</option><option>Fire</option><option>Air</option><option>Earth</option></select></label>
 <label>RIVAL<select id="second"><option>Fire</option><option>Water</option><option>Air</option><option>Earth</option></select></label></nav>
 <section id="arena">
@@ -13,13 +13,13 @@
 <div id="modal"><strong id="result"></strong><button id="start">Start duel</button></div>
 </section>
 <div class="bar"><div class="tools"><button id="pause">Start</button><button id="restart">Restart</button><button id="speed">1×</button></div><span id="tip"></span><button id="guide">Controls</button></div>
-<div id="touch"><div id="stick"><i></i></div><div class="pad"><button data-cmd="light">Strike</button><button data-cmd="heavy">Bend</button><button data-cmd="throw">Throw</button><button data-cmd="dash">Step</button><button data-cmd="counter">Reverse</button><button data-cmd="feint">Feint</button></div></div>
-<section id="keys"><div><b>Move</b><kbd>W A S D</kbd><b>Step</b><kbd>Space</kbd></div><div><b>Strike</b><kbd>U</kbd><b>Bend</b><kbd>I</kbd></div><div><b>Throw</b><kbd>J</kbd><b>Reverse</b><kbd>K</kbd><b>Feint</b><kbd>E</kbd></div></section>
+<div id="touch"><div id="stick"><i></i></div><div class="pad"><button data-cmd="light">Strike</button><button data-cmd="heavy">Bend</button><button data-cmd="throw">Throw</button><button data-cmd="dash">Step</button><button data-cmd="counter">Parry</button><button id="guardTouch">Hold guard</button><button data-cmd="feint">Feint</button></div></div>
+<section id="keys"><div><b>Move</b><kbd>W A S D</kbd><b>Step</b><kbd>Space</kbd></div><div><b>Strike</b><kbd>U</kbd><b>Bend</b><kbd>I</kbd></div><div><b>Throw</b><kbd>J</kbd><b>Reverse</b><kbd>K</kbd><b>Guard</b><kbd>G</kbd><b>Feint</b><kbd>E</kbd></div></section>
 <dialog><h2>Fight controls</h2>
-<p>Move with WASD. Leave your hands free to guard automatically from the front. Stand still to recover stamina. Space steps out of danger.</p>
+<p>Move with WASD. Hold G (player two: 3) to guard in your facing direction. Press H to show the exact hitboxes and states. Stand still to recover stamina. Space steps out of danger.</p>
 <p><b>U / left click · Strike</b> uses an elbow inside, a low sweep at mid-range or a side kick at the edge of reach. Step in to add force.</p>
 <p><b>I / right click · Bend</b> channels your element through your body. Water gathers a curving wave that pulls a rival closer. Fire launches a spear at range or a kicked crescent up close. Air releases an expanding vortex. Earth stomps nearby or sends a fissure that raises temporary stone cover. Cancel early with E or a step.</p>
-<p><b>J · Throw</b> beats a stationary guard at close range. <b>K · Reverse</b> just before impact to turn a strike aside or send a wave back. A missed reversal leaves you exposed.</p>
+<p><b>J · Throw</b> beats a stationary guard at close range. <b>K · Parry</b> just before impact to turn a strike aside or send a wave back. Press within 150ms of impact. A missed parry leaves you exposed. Heavy while holding guard also parries.</p>
 <p>Player two moves with arrows. Shift steps, 1 throws, 2 reverses, 4 strikes, 5 bends and 6 feints. Enter pauses or starts. R restarts.</p>
 <button id="close">Close</button></dialog>
 </main><script src="three.min.js"></script><script src="flow.js"></script><script src="combat.js"></script><script src="movement.js"></script><script src="court.js"></script><script src="play.js"></script></body></html>

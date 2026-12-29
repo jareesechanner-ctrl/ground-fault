@@ -40,3 +40,10 @@ No changes to the campaign or Dry Dock are required.
 Each style has its own idle posture, turn/spacing preferences and cast signature. Water gathers a looping wave; Fire uses ranged spears and close crescents; Earth sends a fissure that raises short-lived projectile-blocking pillars; Air grows a curved vortex. Squad Lab runs a lower-resolution shared current field at 20 Hz and stores reduced-rate dye snapshots for replay. Allies can still be hit if they step into a live cast; squad casters check their lane before winding up and again before release.
 
 Run `node elemental.test.cjs` for targeted signature, cover and silhouette checks.
+
+## Crisp contact pass
+- Ranged-first positioning, but retained close strikes, kicks, and Water pull. Fluid never damages HP; it remains a visual field with subtle movement influence.
+- Fixed-tick active sectors and swept projectile capsules, explicit state labels, directional held guard (G, P2 3), 150 ms parry (K, P2 2 or heavy while guarding), startup counter damage 1.3×. H toggles debug geometry.
+- Hit stop targets 60/90/110 ms, quantized by the fixed-tick simulation in headless tests; live render holds use millisecond targets. Impact rings, shadows, directional shake and synthesized contact sounds; mobile guard button.
+- The actual mission game was reviewed on main, Dry Dock 9. It has different movement/roles, bend/guard order and a different H binding (Hold); this lab is deliberately not injected into mission maps. Port improvements selectively into mission simulation, not by replacing its engine.
+- `node contact.test.cjs`, `node combat.test.cjs`, `node elemental.test.cjs`, `node test.cjs`.

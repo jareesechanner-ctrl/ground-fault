@@ -2,14 +2,14 @@ const assert=require('node:assert/strict');
 global.THREE=require('./three.min.js');
 global.Currents=require('./flow.js');
 const match=require('./combat.js'),puppet=require('./movement.js');
-const ticks=(g,n)=>{for(let i=0;i<n;i++)g.step()};
+const ticks=(g,n)=>{const end=g.t+n;for(let i=0;i<n+120&&g.t<end&&!g.result;i++)g.step()};
 function pair(d=1.05,el=0){
  const g=match(1,[el,1]);
  g.units.forEach((o,i)=>{o.x=i?d/2:-d/2;o.z=0;o.h=i?Math.PI:0});
  return g
 }
 for(const [d,k] of [[1.04,'elbow'],[1.33,'sweep'],[1.8,'side']]){
- const g=pair(d);g.order(0,'light');g.step();
+ const g=pair(d);g.guard(1,true);g.order(0,'light');g.step();
  const a=g.units[0].action;
  assert.equal(a.kind,k);ticks(g,a.wind-1);assert.equal(g.units[1].hp,100);assert.ok(g.units[1].guard);
 }
