@@ -11,39 +11,70 @@ function puppet(){
  }
  const feet=[null,null],tails=[],trails=[[],[]],lean=vec(),spring=vec(),recoil=vec(),vel=vec(),old=vec();
  let pelvisAngle,impact=-1,step=0,time=-1,points;
- function follow(i,anchor,force,length){
-  const a=tails[i]??={p:add(anchor,force,length),v:vec()};
-  a.v.multiplyScalar(.78).addScaledVector(force,.019);
-  a.p.add(a.v);
-  const dir=a.p.clone().sub(anchor).normalize();
-  a.v.addScaledVector(dir,-a.v.dot(dir)*.65);a.p.copy(anchor).addScaledVector(dir,length);
-  return a.p.clone()
+ // Fixed tick second-order followers. Steady ramp lag is (1-drag)/k - 1 ticks.
+ const channels=new Map();
+ function follow(id,target,k=.115,drag=.45){
+  let q=channels.get(id);
+  if(!q){q={x:target,v:0};channels.set(id,q)}
+  q.v=drag*q.v+k*(target-q.x);
+  return q.x+=q.v
  }
- function update(o,t){
+ const history=[];
+ let gait=0,evade=0,evadeSign=1,wasDashing=false;
+ function update(o,t,hz=60){
   if(time===t)return points;
   const reset=time<0||time>t||t-time>5;time=t;
   const speed=Math.hypot(o.vx,o.vz),f=vec(Math.cos(o.h),0,Math.sin(o.h)),s=vec(-f.z,0,f.x);
   const v=vec(o.vx,0,o.vz),acc=v.clone().sub(old);old.copy(v);
-  if(reset){pelvisAngle=o.h;feet.fill(null);tails.length=0;trails[0].length=trails[1].length=0;spring.setScalar(0);lean.setScalar(0);vel.setScalar(0);recoil.setScalar(0)}
+  if(reset){channels.clear();history.length=0;gait=evade=0;wasDashing=false;step=0;pelvisAngle=o.h;feet.fill(null);tails.length=0;trails[0].length=trails[1].length=0;spring.setScalar(0);lean.setScalar(0);vel.setScalar(0);recoil.setScalar(0)}
   const a=o.action,kind=a?.kind,hand=a?.hand||1;
   const water=o.el===0,air=o.el===2,earth=o.el===3;
   const smooth=x=>{x=sat(x);return x*x*(3-2*x)};
   const side=v.dot(s),forward=v.dot(f);
-  // Short, outward steps follow a tangent. A back step never spins the pelvis.
+  const pace=sat(speed/3.5),rate=60/hz;
+  gait+=Math.min(.53,speed*.125)*rate;
+  const breathPhase=t*.047*rate+(o.id||0)*1.8;
+  const breath=Math.sin(breathPhase),shift=Math.sin(breathPhase*.67),stride=Math.sin(gait)*pace;
+  if(o.dash&&!wasDashing){evade=1;evadeSign=Math.sign(side)||hand}
+  wasDashing=!!o.dash;
+  const turn=evadeSign*Math.sin(Math.PI*evade);
+  evade=Math.max(0,evade-rate/14);
+  // The hips start releasing early enough to pass the impulse through the ribs,
+  // elbow and wrist by contact. Compress the delay for a ten-tick elbow.
+  const wind=a?.wind||24,lag=Math.min(4.25,wind*.23);
+  const contact=wind-lag*2,age=a?.age||0;
+  const lead=a?smooth(age/contact):0,unwind=a?smooth((age-contact)/Math.max(3,lag*1.45)):0;
+  const back=a?smooth((age-wind)/(a.end-wind)):0;
+  const centre=['wave','stomp','reap'].includes(kind);
+  const drive=lead*(1-unwind)-(centre?.32:1)*unwind*(1-back);
+  const torque=follow('root',hand*drive,.68,.18);
   const hipYaw=(earth?.035:.175)+Math.atan2(side,Math.abs(forward)+1.48)*.49;
-  if(reset)pelvisAngle=o.h+hipYaw;
-  pelvisAngle+=deltaSafe(o.h+hipYaw,pelvisAngle)*.18;
-  const pf=vec(Math.cos(pelvisAngle),0,Math.sin(pelvisAngle)),ps=vec(-pf.z,0,pf.x);
-  const stance=earth?.525:water?.37:air?.35:.383;
-  const depth=earth?.153:air?.419:.436;
+  const travel=o.h+hipYaw+.13*stride+.052*shift+turn*1.27;
+  if(reset)pelvisAngle=travel;
+  pelvisAngle+=deltaSafe(travel,pelvisAngle)*.49;
+  const hip=pelvisAngle+torque*.58;
+  const pf=vec(Math.cos(hip),0,Math.sin(hip)),ps=vec(-pf.z,0,pf.x);
+  const stance=(earth?.525:water?.37:air?.35:.383)+.042*pace;
+  const depth=(earth?.153:air?.419:.436)+.077*pace;
+  // Damped angular chain, with continuous unwrapped yaw across the +/-pi seam.
+  const gain=Math.min(.32,.55*rate/(lag+1));
+  const delay=Math.round(lag*.68/rate);
+  history.push(torque);
+  while(history.length>delay+1)history.shift();
+  const chest=follow('chest',history.length>delay?history[0]:0,.55*rate/(lag+1.85-delay*rate));
+  const elbowDrive=follow('elbow',chest,.55*rate/(lag*.43+1));
+  const wristDrive=follow('wrist',elbowDrive,.55*rate/(lag*.82+1));
+  const ribs=follow('ribs',pelvisAngle,gain);
+  const armYaw=follow('armYaw',ribs,.19*rate);
+  const wristYaw=follow('wristYaw',armYaw,.16*rate);
   const pivot=kind==='spin'||kind==='wheel'||kind==='sweep';
   const load=a?smooth(a.age/Math.max(1,a.wind-3)):0;
   const fire=a?smooth((a.age-a.wind+3)/3):0;
   const after=a?sat((a.age-a.wind)/(a.end-a.wind)):0;
   const release=1-smooth(after),snap=fire*release,coil=load*(1-fire);
   const kick=a?.kick?snap:0,swing=a?Math.sin(sat((a.age-a.wind+7)/15)*Math.PI):0;
-  const sweep=a?smooth((a.age-a.wind+6)/13):0;
-  const transfer=fire*release-coil;
+  const transfer=follow('transfer',unwind*(1-back)-lead*(1-unwind),.29,.36);
+  const fold=follow('fold',a?.kick?coil:0,.52,.35);
   const flight=o.toss?Math.sin(Math.PI*sat((32-o.reap)/20)):0;
   const fall=o.reap?sat(o.reap/12)*(o.toss?1:sat((t-o.impact)/6)):0;
   const start=vec(o.x,0,o.z);
@@ -53,26 +84,28 @@ function puppet(){
   vel.addScaledVector(recoil,-.13).multiplyScalar(.78);recoil.add(vel).clampLength(0,.31);
   const aim=(j,push)=>{
    const sign=j*2-1;
-   const pt=add(add(start,ps,stance*sign),pf,-depth*sign);
+   const yaw=pelvisAngle-.57*turn;
+   const pt=add(add(start,vec(-Math.sin(yaw),0,Math.cos(yaw)),stance*sign),
+     vec(Math.cos(yaw),0,Math.sin(yaw)),-depth*sign);
    if(push){
     // Predict a curved landing point around the rival rather than cutting
     // straight across the circle during lateral travel.
-    const lead=Math.min(.122,.44/(speed||1));
+    const lead=Math.min(.18,(.24+.21*pace)/(speed||1));
     pt.addScaledVector(v,lead).addScaledVector(f,side*side*lead*lead*.22);
    }
    pt.y=.069;return pt
   };
   for(let j=0;j<2;j++)if(!feet[j])feet[j]={p:aim(j,false),phase:1,yaw:pelvisAngle+(j?.76:-.1)};
   if(feet.every(q=>q.phase>=1)){
-   let j=step%2;
-   if(feet[1-j].p.distanceTo(aim(1-j,false))>feet[j].p.distanceTo(aim(j,false))+.18)j=1-j;
+   let j=speed>.2&&feet.every(q=>!q.from)?Number(forward>0):step%2;
+   if(feet.some(q=>q.from)&&feet[1-j].p.distanceTo(aim(1-j,false))>feet[j].p.distanceTo(aim(j,false))+.18)j=1-j;
    if(feet[j].p.distanceTo(aim(j,false))>(speed>.2?.164:.13)){
     const foot=feet[j],to=aim(j,true),path=to.clone().sub(foot.p);
     const curl=vec(-path.z,0,path.x).normalize();
     if(curl.dot(ps)*(j?1:-1)<0)curl.negate();
-    Object.assign(foot,{from:foot.p.clone(),to,curl:curl.multiplyScalar(Math.min(.139,path.length()*.225)),
+    Object.assign(foot,{from:foot.p.clone(),to,curl:curl.multiplyScalar(Math.min(.14+.21*Math.abs(turn),path.length()*.32)),
       fromYaw:foot.yaw,toYaw:pelvisAngle+(j?.8:-.12)+Math.tanh(side)*.34,
-      phase:0,duration:Math.max(4,Math.min(12,17/(speed+.3)))});
+      phase:0,duration:Math.max(3,Math.min(15,21/(speed+.4)))/rate});
     step=1-j
    }
   }
@@ -80,20 +113,26 @@ function puppet(){
   for(const foot of feet)if(foot.phase<1){
    const q=foot.phase=sat(foot.phase+1/foot.duration),arc=Math.sin(q*Math.PI);
    foot.p=mix(foot.from,foot.to,smooth(q)).addScaledVector(foot.curl,arc);
-   foot.p.y+=.039*arc;
+   foot.p.y+=(.031+.033*pace)*arc;
+   foot.roll=.26*Math.sin((q-.5)*Math.PI)*arc;
    foot.yaw=foot.fromYaw+deltaSafe(foot.toYaw,foot.fromYaw)*smooth(q);
    weight=(step-.5)*arc;
   }
-  const base=add(add(start,ps,.088*weight),pf,(earth?.006:.059)+transfer*.108);
-  base.y=(earth?.478:air?.58:.543)-.053*coil-.045*(o.dash?1:0)-.06*(o.stun?1:0)+.008*Math.sin(t*.061);
+  const settle=follow('stance',pace,.2);
+  const base=add(add(start,ps,.11*weight+.021*breath),pf,(earth?.006:.059)+transfer*.108+.036*shift);
+  const sink=follow('sink',(a?.heavy||['wave','wheel','spin','stomp'].includes(kind)?.135:.088)*lead*(1-unwind),.26,.39);
+  base.y=(earth?.478:air?.58:.543)-sink-.056*settle+.051*Math.abs(weight)*2+.081*Math.abs(turn)
+    -.06*(o.stun?1:0)+.016*breath;
   base.y+=flight*.65-.262*fall-(kind==='sweep'?.077*swing:0)+(kind==='spin'?.152*swing:0);
-  const spine=add(add(add(base,f,.073+snap*.18-kick*.36),lean),recoil);
-  spine.addScaledVector(f,-.55*fall);spine.y+=.485-.42*fall-.09*lean.length()-.06*coil;
-  // Isolate the ribcage from the pelvis and return through the other side.
-  const rest=(earth?.10:water?.49:air?.56:.36)+.055*Math.sin(t*.055);
-  const wound=hand*Math.PI*75/180;
-  const through=kind==='wave'||kind==='stomp'?.03:-hand*.79;
-  const twist=rest+(wound-rest)*coil+(through-rest)*snap;
+  const surge=follow('surge',unwind*(1-back)*(a?.kick?-.18:.18),gain);
+  const spine=add(add(add(base,f,.073+surge+.024*Math.sin(breathPhase-.4)),lean),recoil);
+  spine.addScaledVector(s,.024*Math.cos(breathPhase-.27));
+  spine.addScaledVector(f,-.55*fall);spine.y+=.485-.42*fall-.09*lean.length()-.055*sink/.13+.012*Math.sin(breathPhase-.32);
+  const rest=(earth?.10:water?.49:air?.56:.36)+.055*Math.sin(breathPhase-.33);
+  const engaged=follow('engaged',lead*(1-back),.23);
+  const returning=follow('return',unwind*(1-back),gain);
+  const rotation=1.39*chest*(1-.34*returning*returning);
+  const twist=rest*(1-engaged)+deltaSafe(ribs,o.h+hipYaw)*.8+rotation;
   const across=vec(-Math.sin(o.h+twist),0,Math.cos(o.h+twist));
   const neck=add(spine,f,.05);neck.y+=.143;
   const head=add(add(neck,f,.055),recoil,.32);head.y+=.14;
@@ -101,11 +140,27 @@ function puppet(){
   const stick=(p,q,r,color)=>seg.push([p,q,r,color]);
   const ball=(p,r,color)=>dots.push([p,r,color]);
   const tail=(i,p,length,weight)=>{
+    // Verlet prediction with distance constraints. Store independent points so
+    // a subsequent tick cannot mutate an earlier pose or a replay sample.
+    const chain=tails[i]??=[],count=7,len=length*4.6/count;
+    const wind=add(vec(-.006*f.x,-.007*weight,-.006*f.z),v,-.0018);
+    for(let n=0;n<count;n++){
+     const q=chain[n]??={pos:add(p,wind.clone().normalize(),len*(n+1))};
+     const next=add(q.pos,q.pos.clone().sub(q.old||q.pos),.91).addScaledVector(wind,rate*rate)
+       .addScaledVector(s,.002*Math.sin(t*.13*rate+i-n*.55));
+     q.old=q.pos;q.pos=next
+    }
+    for(let pass=0;pass<4;pass++)for(let n=0;n<count;n++){
+     const prev=n?chain[n-1].pos:p,b=chain[n].pos,d=b.clone().sub(prev);
+     d.multiplyScalar((1-len/Math.max(.00001,d.length()))*(n?.5:1));
+     if(n)prev.add(d);
+     b.sub(d);b.y=Math.max(.03,b.y)
+    }
     let prev=p;
-    for(let j=0;j<3;j++){
-     const force=vec(-.45*f.x-o.vx*.26,-weight,-.45*f.z-o.vz*.26).addScaledVector(s,Math.sin(.15*t+i+j)*.37);
-     const a=follow(i*3+j,prev,force,length);
-     cloth.push([prev,a,.043-j*.009]);prev=a
+    for(let n=0;n<count;n++){
+     const b=chain[n].pos;
+     b.sub(prev).setLength(len).add(prev);
+     cloth.push([prev,b.clone(),.058-.007*n]);prev=b
     }
   };
   for(let j=0;j<2;j++){
@@ -119,24 +174,32 @@ function puppet(){
     const target=add(add(hip,f,Math.cos(angle)*.94),s,Math.sin(angle)*.94);
     target.y=kind==='sweep'?.16:kind==='wheel'?1.31:1.02;
     if(kind==='stomp'){target.copy(add(hip,f,.5));target.y=.06}
-    boot.lerp(chamber,coil).lerp(target,pivot?swing:kick)
+    boot.lerp(chamber,fold).lerp(target,pivot?swing:kick)
+   }
+   // Keep a chambered foot moving through a feint without filtering the support foot.
+   const airborne=active&&a?.kick;
+   for(const k of ['x','y','z']){
+    const delta=follow('lift'+j+k,airborne?boot[k]-feet[j].p[k]:0,.73,.24);
+    if(!fall)boot[k]=feet[j].p[k]+delta
    }
    const reach=boot.clone().sub(hip);
-   if(reach.length()>1.04&&!kick){
-    const ground=Math.sqrt(Math.max(.05,.94*.94-reach.y*reach.y));
+   if(reach.length()>1.04&&!kick&&!fall&&feet[j].phase>=1&&boot.y<.075){
+    const ground=Math.sqrt(Math.max(.05,1.035*1.035-reach.y*reach.y));
     reach.y=0;reach.setLength(ground);boot.x=hip.x+reach.x;boot.z=hip.z+reach.z;
-    feet[j].p.copy(boot);feet[j].phase=1
+    feet[j].p.copy(boot);feet[j].p.y=.069
    }
    const toe=feet[j].yaw+(active?0:hand*.65*swing);
-   const facing=vec(Math.cos(toe),0,Math.sin(toe));
+   const facing=vec(Math.cos(toe),feet[j].roll||0,Math.sin(toe));
    const knee=joint(hip,boot,add(facing,s,sign*(earth?.65:.27)),.465);
    knees.push(knee);anchors.push(hip);
    stick(hip,knee,.15,'trouser');stick(knee,boot,.11,'shin');
    stick(boot,add(boot,facing,.211),.092,'dark');boots.push(boot);
    ball(shoulder,.167,'coat');
-   const front=sign===-1,breath=Math.sin(t*.057+.5*j);
+   const front=sign===-1,breath=Math.sin(breathPhase-.71+.5*j);
+   const drift=deltaSafe(wristYaw,pelvisAngle)*.66+.074*Math.sin(breathPhase-.8+j);
+   const wf=vec(Math.cos(o.h+drift),0,Math.sin(o.h+drift)),ws=vec(-wf.z,0,wf.x);
    // Targets are in the fighter's facing frame, independent of the coiling chest.
-   const target=(reach,width,lift)=>{const p=add(add(spine,f,reach),s,width);p.y+=lift;return p};
+   const target=(reach,width,lift)=>{const p=add(add(spine,wf,reach),ws,width);p.y+=lift;return p};
    const palm=front?target(.815+breath*.023,-.21+side*.022,-.027+breath*.035):
     target(.038,.378,-.347+breath*.023);
    const up=vec(0,1,0);
@@ -146,47 +209,59 @@ function puppet(){
     palm.lerp(target(.57+Math.sin(q*Math.PI)*.14,sign*.155+.39*Math.sin(2*q*Math.PI),-.127+sign*.155),.95);
     normal.copy(add(f,s,.69*Math.sin(q*Math.PI*2)))
    }else if(a){
-    const centre=kind==='wave'||kind==='stomp'||kind==='reap';
-    const u=sat(a.age/Math.max(1,a.wind-3)),loop=Math.sin(Math.PI*u),extent=smooth(u*2.3)*release;
+    const lagged=hand*wristDrive;
+    const uncurl=sat((hand*elbowDrive-lagged)*-1.8);
+    const loopBack=Math.sin(Math.PI*after);
+    const u=sat((age-lag*1.55)/Math.max(1,wind-3-lag*1.55)),loop=Math.sin(Math.PI*u);
+    const extent=smooth(u*2.2)*release;
+    const cast=smooth((age-wind+4)/5);
     if(centre){
       // Figure eight from the open guard, draw both palms into the waist,
       // drive through, then open the arms during recovery.
       const lift=kind==='stomp'?.26:-.327;
       const chamber=target(.09+Math.sin(u*Math.PI)*.45,
        sign*(.36+.23*Math.sin(2*Math.PI*u))+hand*.095, lift+sign*.26*Math.sin(Math.PI*2*u)+loop*.17);
-      const drive=target(.802,sign*(.156+.38*Math.sin(after*Math.PI)),kind==='stomp'?-.4:.032);
+      const drive=target(.825+.085*Math.sin(2*Math.PI*after),sign*(.156+.38*Math.sin(after*Math.PI)),kind==='stomp'?-.4:.032);
       if(kind==='reap')drive.addScaledVector(s,-hand*.61*Math.sin(Math.PI*after));
-      chamber.lerp(drive,fire);
+      chamber.lerp(drive,cast);
       palm.lerp(chamber,extent);
       normal.lerp(kind==='stomp'?vec(0,-1,0):vec(0,1,0),extent).lerp(f,snap);
       if(kind==='stomp')normal.addScaledVector(up,-.95*snap)
     }else{
       // Paired cloud hands. The following arm trails the leading palm,
       // travelling over the opposite lobe of a vertical figure eight.
-      const phase=smooth((a.age-a.wind+(active?7:5))/13);
-      const theta=hand*((1-phase)*2.52-1.22)+(active?0:sign*.21);
-      const radius=active?.89:.59;
+      const phase=smooth((age-wind+(active?7:5))/14);
+      const theta=hand*((1-phase)*2.52-1.22)+(active?0:sign*.21)+.41*wristDrive-hand*.24*Math.sin(after*Math.PI*2);
+      const radius=(active?.89:.59)+uncurl*.09;
       const sideArc=radius*Math.sin(theta),reach=radius*Math.cos(theta);
       const lift=kind==='sweep'?-.37:kind==='wheel'?.147:-.087;
       const path=target(reach,sideArc+sign*.12,lift+sign*.255*Math.sin(2*theta)+.16*loop);
       if(kind==='elbow'&&active)path.lerp(target(.41,-.16*hand,.13),snap);
       palm.lerp(path,extent);
-      normal.lerp(vec(Math.sin(theta)*hand,-.3*sign,-Math.cos(theta)*hand),extent);
+      normal.lerp(add(add(vec(),f,Math.sin(theta)*hand),s,-Math.cos(theta)*hand).addScaledVector(up,-.3*sign),extent);
     }
+    palm.addScaledVector(s,sign*.163*loopBack*release);
+    palm.y+=sign*.19*Math.sin(2*Math.PI*after)*release;
+    normal.addScaledVector(ws,sign*(uncurl*.36-lagged*.24));
+   }
+   // Filter targets relative to the moving spine, including interrupted casts.
+   for(const k of ['x','y','z']){
+    palm[k]=spine[k]+follow('p'+j+k,palm[k]-spine[k],.52,.32);
+    normal[k]=follow('n'+j+k,normal[k],.48,.32)
    }
    if(o.stun)palm.addScaledVector(recoil,-.72);
-   if(o.dash)palm.addScaledVector(v,-.046);
+   palm.addScaledVector(v,-.036*Math.abs(turn));
    const link=palm.clone().sub(shoulder).clampLength(.19,.836);
    palm.copy(add(shoulder,link));
-   const elbow=joint(shoulder,palm,add(vec(0,-1,0),s,sign*.8),.423);
+   const elbow=joint(shoulder,palm,add(add(vec(0,-1,0),s,sign*.8+elbowDrive*.96),f,-.45*Math.abs(elbowDrive)),.423);
    if(kind==='elbow'&&active)elbow.lerp(add(shoulder,f,.45),snap);
    elbows.push(elbow);
    stick(shoulder,elbow,.112,'coat');stick(elbow,palm,.083,'skin');
    stick(mix(elbow,palm,.48),palm,.096,'trim');
    // A palm plane is built from a normal, the fingers and the thumb.
    normal.normalize();
-   const axis=add(up,f,.48);axis.addScaledVector(normal,-axis.dot(normal));
-   if(axis.lengthSq()<.001)axis.copy(s);
+   const axis=add(up,f,-normal.y);axis.y=normal.dot(f)+Math.abs(normal.dot(s));axis.addScaledVector(normal,-axis.dot(normal));
+   if(axis.lengthSq()<.001)axis.crossVectors(s,normal);
    axis.normalize();
    const width=vec().crossVectors(axis,normal).normalize();
    const heel=add(palm,axis,.035),knuckle=add(palm,axis,.139);
@@ -216,7 +291,7 @@ function puppet(){
   ball(hair,.204,'hair');stick(add(head,vec(0,.051,0)),add(head,vec(0,.092,0)),.207,'trim');
   if(o.el===0||o.el===2)ball(add(hair,f,-.18),.119,'hair');
   tail(3,add(hair,f,-.16),.127,.49);
-  return points={seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
+  return points={torque,chest,elbowDrive,wristDrive,hip,seg,dots,cloth,hands,boots,base,head,spine,twist,elbows,knees,anchors,palms,trails,active:(a?.kick?boots:hands)[hand===1?1:0],snap,coil}
  }
  return {update}
 }

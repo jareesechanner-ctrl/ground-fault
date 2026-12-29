@@ -59,7 +59,7 @@ for(const [el,k] of ['wave','wheel','spin','stomp'].entries()){
    g.step();const p=rig.update(o,g.t);if(p.boots.some((v,k)=>v.distanceTo(last.boots[k])<.001))locks++;
    last=p
  }
- assert.ok(locks>65);console.log('Ticks with at least one fixed foot',locks,'/ 84')
+ assert.ok(locks>=80);console.log('Ticks with at least one fixed foot',locks,'/ 84')
 }
 for(let i=0;i<4;i++){
  const g=match(2,[i,(i+1)%4]),rig=[puppet(),puppet()],moves=new Set();
@@ -82,17 +82,33 @@ for(const hand of [-1,1])for(const kind of ['wave','wheel','spin']){
  const o={x:0,z:0,h:0,el:kind==='spin'?2:0,vx:0,vz:0},rig=puppet(),idle=rig.update(o,0);
  assert.ok(idle.base.y<.6&&idle.boots[0].distanceTo(idle.boots[1])>1);
  assert.ok(idle.hands[0].x>.75&&idle.hands[1].y<idle.spine.y-.25);
- const paths=[[],[]];
+ const paths=[[],[]],motion=[];
  for(let age=1;age<=44;age++){
   o.action={age,wind:24,end:47,hand,kind,kick:kind!=='wave'};
   const p=rig.update(o,age);
+  motion.push(p);
+  assert.equal(p.cloth.length,28);
+  for(const [a,b,r] of p.cloth)assert.ok(a.distanceTo(b)<.12&&r>0);
   if(age===21){
-   assert.ok(Math.abs(p.twist*180/Math.PI-hand*75)<.01);
    assert.ok(p.trails.every(t=>t.length));
   }
   if(age===24&&kind==='wave')assert.ok(p.palms.every(v=>v.centre.x>.95&&v.normal.x>.9));
   if(age>=16&&age<=32)p.palms.forEach((v,i)=>paths[i].push(v.centre.z));
  }
+ const peak=k=>motion.slice(0,24).reduce((best,p,i)=>hand*p[k]>hand*motion[best][k]?i:best,0);
+ const hips=peak('torque'),ribs=peak('chest'),elbow=peak('elbowDrive'),wrist=peak('wristDrive');
+ assert.ok(ribs-hips>=4&&ribs-hips<=5);
+ assert.ok(elbow>ribs&&elbow<wrist&&wrist-ribs>=4&&wrist-ribs<=5);
+ assert.ok(Math.abs(motion[peak('twist')].twist*180/Math.PI-hand*75)<4);
+ if(kind==='wave')assert.ok(motion[25].hands.every((v,i)=>v.x>motion[23].hands[i].x));
  if(kind!=='wave')assert.ok(paths.every(a=>Math.max(...a)-Math.min(...a)>.4));
 }
 console.log('Open guard, two-handed thrust and mirrored sweeps passed')
+{
+ const g=pair(4),o=g.units[0];o.dz=1;g.order(0,'dash');
+ const arc=[];
+ for(let i=0;i<12;i++){g.step();arc.push(o.x)}
+ assert.ok(Math.min(...arc)<-2.12&&Math.abs(o.x+2)<.06);
+ assert.ok(o.z>1.2);
+ console.log('Curved sidestep passed')
+}

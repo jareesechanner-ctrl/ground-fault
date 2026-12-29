@@ -113,7 +113,7 @@ function body(el){
     if(['Kick','Strike','Cast'].includes(k))action={age:18+age,wind:18,end:18+wind,kind,hand,kick:!['wave','elbow'].includes(kind)};
     const vx=Math.max(-7,Math.min(7,(u.x-prev.x)*40)),vz=Math.max(-7,Math.min(7,(u.y-prev.y)*40));
     return rig.update({el:['Water','Fire','Air','Earth'].indexOf(el),x:u.x,z:u.y,h:u.h,vx,vz,hitX:vx,hitZ:vz,
-      impact:u.hit>0?u.hit:0,action,dash:k==='Evade',guard:k==='Guard',stun:k==='Stagger'||k==='Reel'},j)
+      impact:u.hit>0?u.hit:0,action,dash:k==='Evade',guard:k==='Guard',stun:k==='Stagger'||k==='Reel'},j,40)
   }
   return {root,animate(u){
     if(!cursor||who!==u.id||cursor<atFrame||cursor>atFrame+6){

@@ -14,7 +14,7 @@ function match(mode=0,types=[0,1],seed=421){
   parry:0,queued:null,think:8,circle:id?1:-1,plan:'Read',hitX:0,hitZ:0,phase:'Ready',
   scorch:0,impact:0
  }));
- const shots=[],fx=[],G={units,flow,shots,fx,t:0,stop:0,trauma:0,msg:'',expires:0,result:'',step,order,mode};
+ const shots=[],fx=[],G={units,flow,shots,fx,t:0,trauma:0,msg:'',expires:0,result:'',step,order,mode};
  G.poses=units.map((o,i)=>rigs[i].update(o,0));
  function event(text){G.msg=text;G.expires=G.t+52}
  function flash(x,z,el,kind='hit'){
@@ -68,7 +68,8 @@ function match(mode=0,types=[0,1],seed=421){
   if(k==='dash'&&o.st>=15){
    const h=Math.hypot(o.dx,o.dz)>.1?Math.atan2(o.dz,o.dx):o.h+Math.PI*.5;
    const speed=[7.3,8.3,9.6,6.4][o.el];
-   o.vx=Math.cos(h)*speed;o.vz=Math.sin(h)*speed;o.dash=12;o.st-=o.el===2?11:15;o.lock=16;
+   // A lateral evasion bows away first, then cuts back toward the opponent.
+   o.pivot={h,speed,arc:Math.sin(h-o.h)*.48};o.dash=12;o.st-=o.el===2?11:15;o.lock=16;
    flash(o.x,o.z,o.el,'dash');return
   }
   if(k==='feint'||o.lock)return;
@@ -94,7 +95,7 @@ function match(mode=0,types=[0,1],seed=421){
   const can=dir<1.39&&!v.stun&&!v.open&&!v.dash;
   if(can&&v.parry){
    v.action=null;v.parry=0;v.guard=8;v.lock=8;v.st=Math.min(100,v.st+8);
-   G.stop=5;G.trauma=.52;event(q?'Redirect':'Reversal');flash(v.x,v.z,v.el,'parry');
+   G.trauma=.52;event(q?'Redirect':'Reversal');flash(v.x,v.z,v.el,'parry');
    if(q&&q.bounce<2){
      q.bounce++;q.owner=v.id;q.h=yaw(v,o);q.speed*=1.14;q.life=55;q.power*=1.12;
      q.x=v.x+Math.cos(q.h)*.65;q.z=v.z+Math.sin(q.h)*.65;return 'return'
@@ -114,7 +115,7 @@ function match(mode=0,types=[0,1],seed=421){
    v.hp=Math.max(0,v.hp-Math.round(power));v.stun=(a.heavy?17:9)+(off?8:0)+(broken?7:0);
    v.action=null;v.parry=v.dash=v.open=0;v.st=Math.max(0,v.st-(broken?cost:4));
    event(broken?'Guard broken':off?'Counter hit':a.heavy?Arts[el]:a.name);
-   flash(v.x,v.z,o.el);G.stop=a.heavy?4:2;G.trauma=a.heavy?.75:.23
+   flash(v.x,v.z,o.el);G.trauma=a.heavy?.75:.23
   }
   let push=(block?1.6:a.heavy?6.2:3.7)*force;
   if(a.heavy){
@@ -139,7 +140,7 @@ function match(mode=0,types=[0,1],seed=421){
     v.action=null;v.guard=v.parry=v.tether=0;v.reap=32;v.stun=37;v.impact=G.t;
     v.toss={x:o.x,z:o.z,h:yaw(o,v),sign:o.turn};
     v.hp=Math.max(0,v.hp-14);v.st=Math.max(0,v.st-9);v.vx=v.vz=0;
-    G.stop=2;event('Hip throw');flash(x,z,o.el);return
+    event('Hip throw');flash(x,z,o.el);return
   }
   const wide=kind==='spin'||kind==='wheel'||kind==='sweep';
   const sweep=kind==='spin'?Math.PI:wide?1.42:.64;
@@ -181,7 +182,7 @@ function match(mode=0,types=[0,1],seed=421){
   if(o.toss){
    const k=Math.min(1,(32-o.reap)/20),t=o.toss,r=t.h+t.sign*k*Math.PI*.82;
    o.x=t.x+Math.cos(r)*(1.06+k*.43);o.z=t.z+Math.sin(r)*(1.06+k*.43);
-   if(k===1){o.toss=null;G.stop=3;G.trauma=.8;flash(o.x,o.z,o.el)}
+   if(k===1){o.toss=null;G.trauma=.8;flash(o.x,o.z,o.el)}
    return
   }
   if(o.tether){
@@ -198,6 +199,12 @@ function match(mode=0,types=[0,1],seed=421){
   const [u,w,density]=flow.sample(o.x,o.z);
   const len=Math.hypot(o.dx,o.dz),speed=(o.el===2?3.42:o.el===3?2.86:3.12)*(1-density*.24)*(o.st<10?.56:1);
   const run=speed*(o.stun||o.parry?0:a?.11:o.guard?.4:1)/Math.max(1,len);
+  if(o.dash&&o.pivot){
+   const {h,speed,arc}=o.pivot,q=(12-o.dash)/11;
+   const theta=h+arc*Math.cos(Math.PI*q);
+   const stride=speed*(.66+.68*Math.sin(Math.PI*q)**2+.1*arc*arc);
+   o.vx=Math.cos(theta)*stride;o.vz=Math.sin(theta)*stride
+  }
   if(!o.dash){
    const response=o.stun?.14:len?.19:.25;
    o.vx+=(o.dx*run-o.vx)*response;o.vz+=(o.dz*run-o.vz)*response;
@@ -212,7 +219,6 @@ function match(mode=0,types=[0,1],seed=421){
  }
  function step(){
   if(G.result)return;
-  if(G.stop){G.stop--;return}
   G.t++;G.trauma*=.79;
   while(fx.length&&G.t-fx[0].t>25)fx.shift();
   for(const o of units){
