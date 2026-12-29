@@ -621,14 +621,23 @@ function stepStreams(G, dt) {
           stepDist = 0;
         }
         const pos = streamPos(S);
-        applyStreamHead(G, S, pos.x, pos.y, pos.a);
+        if (S.show) showStreamHead(G, S, pos.x, pos.y, pos.a); else applyStreamHead(G, S, pos.x, pos.y, pos.a);
       }
-    } else if (S.el === 'air') {
+    } else if (S.el === 'air' && !S.show) {
       bendRedirectShots(G, S.src, S.pts, S.barrier ? 1.6 : 1.45);
     }
     if (S.barrier) barrierIntercept(G, S);
   }
   G.streams = G.streams.filter(S => S.t < S.life && (S.barrier || S.idx < S.pts.length - 1 || S.t < .75));
+}
+
+// a line bent in a close fight. pit.js decides who it hits; out here it is what you see, and what it does to the floor
+function showStreamHead(G, S, x, y, a) {
+  if (!inb(G, x, y)) return; const t = at(G, x, y), id = t.y * G.w + t.x; if (S.tiles.has(id) || t.wall) return; S.tiles.add(id);
+  if (S.el === 'fire') { decal(G, 'scorch', x, y, a, .55); fxp(G, 'burst', x, y, { life: .35 }); if (t.ice > 0) { t.ice = 0; t.water = .6; } }
+  else if (S.el === 'water') { if (t.fire > 0) { t.fire = 0; t.steam = Math.max(t.steam, .8); } }
+  else if (S.el === 'earth') { decal(G, 'crack', x, y, a); fxp(G, 'dust', x, y, { life: .4 }); }
+  else { t.smoke *= .3; t.steam *= .3; fxp(G, 'whoosh', x, y, { life: .3, a }); }
 }
 
 function applyStreamHead(G, S, x, y, a) {
@@ -641,7 +650,7 @@ function applyStreamHead(G, S, x, y, a) {
 
   // Live stream-crossing elemental fusion!
   for (const S2 of G.streams || []) {
-    if (S2 === S || S2.el === S.el) continue;
+    if (S2 === S || S2.show || S2.el === S.el) continue;
     const h2 = streamPos(S2);
     const nearHead = Math.hypot(h2.x - x, h2.y - y) < 1.35;
     const nearPt = S2.pts.some((p, i) => i <= S2.idx + 1 && Math.hypot(p[0] - x, p[1] - y) < 1.15);

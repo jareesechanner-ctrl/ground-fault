@@ -17,7 +17,7 @@ const CLANF = {
   sapper: { way: 'wait', K: { dodge: 12, heavy: .9 }, up: 'Slippery. Dodges cost less.' } };
 // how each way sees and answers a blow. slip, press, wait and stand start from the element that fights like that
 // evening out: how hard each lands when the computer plays them (lab and missions). Tuned by playing every pair
-const FIT = { zephyr_scout: 1.45, wind_archer: .84, ember_striker: 1.18, cinder_caster: .63, tide_duelist: 1.45, tide_mender: 1.18, stone_bulwark: 1.06, quarry_shaper: .86 };
+const FIT = { zephyr_scout: 1.36, wind_archer: .87, ember_striker: 1.18, cinder_caster: .59, tide_duelist: 1.48, tide_mender: 1.12, stone_bulwark: 1.36, quarry_shaper: .96 };
 Object.assign(STYLE, {
   press: { ...STYLE.fire }, wait: { ...STYLE.water }, stand: { ...STYLE.earth }, slip: { ...STYLE.air },
   range: { n: 'Keeps away', d: 'Gets you off them, then hits you from where you cannot reach.', read: .6, ans: { dodge: 5, guard: 2, late: .5 }, keep: 3.4, back: 30 } });

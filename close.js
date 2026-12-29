@@ -46,7 +46,7 @@ const elite0 = elite; elite = function (G, f, dt, tg, bd) { if (!f.wpn) return e
   if (bd > W.reach * .82) walk(G, f, tg.x, tg.y, W.run, dt); return true; };
 for (const k of WPNS) POWER[k] = { name: WPN[k].sp, cd: WPN[k].spcd, r: WPN[k].max };
 const foeHand = (f, k, T = 1) => { const W = WPN[k]; return Object.assign(f, { kind: k, wpn: k, name: W.name, hp: Math.round(W.hp * T), max: Math.round(W.hp * T), range: W.reach, cd: W.cd, wd: W.wind, dmg: W.dmg * .8 * (1 + (T - 1) * .6), bag: null, hug: null }); };
-const newGame0 = newGame; newGame = function (m, load, seed) { const G = newGame0(m, load, seed), p = m.arena || m.core || m.pit || m === DATA.hero ? 0 : m.hands ?? (m.camp ? ((m.tough || 1) < 1.015 ? 0 : .28) : m.id === 'dock' || m.tutorial ? 0 : .26); if (p) { let n = 0; for (const f of G.foes) if (f.kind === 'gun' && G.rnd() < p && n < 4) { foeHand(f, ['blade', 'staff', 'blade', 'sticks', 'chain'][G.rnd() * 5 | 0], m.tough || 1); n++; } }
+const newGame0 = newGame; newGame = function (m, load, seed) { const G = newGame0(m, load, seed), p = m.arena || m.core || m.pit || m === DATA.hero ? 0 : m.hands ?? (m.camp ? ((m.tough || 1) < 1.015 ? 0 : .45) : m.id === 'dock' || m.tutorial ? 0 : .5); if (p) { let n = 0; for (const f of G.foes) if (f.kind === 'gun' && G.rnd() < p && n < 4) { foeHand(f, ['blade', 'staff', 'blade', 'sticks', 'chain'][G.rnd() * 5 | 0], m.tough || 1); n++; } }
   const h = G.ops.find(o => o.wpn); ART.plain = h ? { ...PLAINART, name: WPN[h.wpn].art } : PLAINART; return G; };
 // ---- every beat: elbow room, lunges, flurries, and your own close fighter stepping up ----
 const step0 = step; step = function (G, dt) { step0(G, dt); if (G.over) return; const L = [...G.ops, ...G.foes].filter(alive);
