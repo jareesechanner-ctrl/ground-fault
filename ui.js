@@ -118,7 +118,7 @@ function aimCamera(now) { pv.side = cam === 'near' && !!G?.arena && !G.auto; pv.
   const isCine = cam === 'cine', acam = !calmUI && G?.artCam && G.artCam.t > 0 ? G.artCam : null;
   $('#stage')?.classList.toggle('cine', isCine);
   if (V !== View) { const tp = cam === 'near' ? .82 : acam ? .72 : isCine ? .62 : (tilted ? .95 : 1.24); if (Math.abs(PIT - tp) > .003) { setPitch(PIT + (tp - PIT) * (acam ? .16 : .085)); pv.place(G); } else if (PIT !== tp) { setPitch(tp); pv.place(G); } }
-  if (cam === 'near') { const o = sel && !sel.lost ? sel : team(G)[0]; if (!o) return; if (GUNUI?.on) { pv.to = { near: 1, z: Math.max(1, pv.W / Math.min(nearZ * 1.15, pv.W / pv.H * 11 * nearZ / 15) / pv.base), x: o.x + GUNUI.look[0], y: o.y - .4 + GUNUI.look[1] }; return; } const m = hov && !drag ? hov : o, lx = clamp((m.x - o.x) * .2, -1.6, 1.6), ly = clamp((m.y - o.y) * .2, -1.2, 1.2); pv.to = { near: 1, z: Math.max(1, pv.W / Math.min(nearZ, pv.W / pv.H * 9.5 * nearZ / 15) / pv.base), x: o.x + lx, y: o.y - .4 + ly }; return; }
+  if (cam === 'near') { const o = sel && !sel.lost ? sel : team(G)[0]; if (!o) return; if (GUNUI?.on) { pv.to = { near: 1, z: Math.max(1, pv.W / Math.min(nearZ * 1.15, pv.W / pv.H * 11 * nearZ / 15) / pv.base), x: o.x + GUNUI.look[0], y: o.y - .4 + GUNUI.look[1] }; return; } const bx = G.boutP?.units.filter(q => !q.team && Math.hypot(q.x - o.x, q.y - o.y) < 7) || [], fx = bx.length && !drag ? [bx.reduce((s, q) => s + q.x, 0) / bx.length - o.x, bx.reduce((s, q) => s + q.y, 0) / bx.length - o.y] : [0, 0], m = hov && !drag ? hov : o, lx = clamp((m.x - o.x) * .2, -1.6, 1.6), ly = clamp((m.y - o.y) * .2, -1.2, 1.2); pv.to = { near: 1, z: Math.max(1, pv.W / Math.min(nearZ, pv.W / pv.H * 9.5 * nearZ / 15) / pv.base), x: o.x + lx + fx[0] * .6, y: o.y - .4 + ly + fx[1] * .6 }; return; } // lean toward the crew's fists
   if (acam && cam !== 'hand') { pv.to = { z: acam.big ? 1.9 : 1.75, x: acam.x, y: acam.y - .3 }; return; }
   if (cam === 'hand') { pv.to = null; return; }
   if (isCine) {
@@ -341,6 +341,7 @@ function crewOrder(kind) {
     toast(kind === 'fallback' ? (n ? `${n} falling back to cover.` : 'No safer spot found.') : (n ? `${n} taking cover.` : 'No cover within reach.'));
     beep(kind === 'fallback' ? 360 : 480, .07, 'triangle', .04); return ui();
   }
+  if (kind === 'relay') { G.relay = G.relay ? 0 : 1; shutCrew(); toast(G.relay ? 'Relay. One opens them up, the next one finishes it.' : 'Relay off. Everybody picks their own moment.'); beep(560, .06, 'square', .03); return ui(); }
   if (kind === 'holdfire') {
     roe = 0; G.roe = save.roe = 0; store();
     for (const o of ops) { o.guard = true; o.watch = null; }
@@ -413,6 +414,7 @@ function openCrew() {
     `<button role="menuitem" data-cr="suppress_all">Suppress lane (${sel.call})<small>Rapid fire pins enemies down</small></button>` +
     (solo ? '' : `<button role="menuitem" data-cr="regroup">Regroup on ${sel.call}<small>Pull the squad together in cover</small></button>`) +
     `<div class="sec">Standing orders</div>` +
+    (solo || !bouts(G) ? '' : `<button role="menuitem" data-cr="relay" aria-checked="${!!G.relay}">Relay<small>One goes in, the rest wait for the opening</small></button>`) +
     `<button role="menuitem" class="free" data-cr="free" aria-checked="${!!roe}">Go at will<small>Release holds, react and fight freely</small></button>` +
     `<button role="menuitem" data-cr="holdfire" aria-checked="${!roe}">Hold stance<small>Stay on route and guard in place</small></button>` +
     `<button role="menuitem" class="warn" data-cr="clear">Clear all orders<small>Wipe every squad order (Undo restores)</small></button>`;
