@@ -37,6 +37,7 @@ It needs an internet connection the first time, for three.js and the fonts. Prog
 | `ui.js` | Home, briefing, mission controls, debrief |
 | `sim.js` | Core simulation: sight, movement orders, damage, enemy behaviour |
 | `tactics.js`, `motion.js`, `arts.js`, `watch.js`, `locks.js` | Combos, movement, close combat, cover and peeking, locked doors |
+| `bout.js` | Close fights in missions, using the pit's rules. Pressure and Counter. Which missions use it, and all the numbers, are in `BOUT` at the top |
 | `gunmen.js` | Ordinary gunmen: elemental tools, rolling clear, pinning and flanking, how smart they are |
 | `close.js` | Martial artists on both sides: swordsmen, staff, sticks, chain. Also how slowly missions run |
 | `stakes.js` | Being pinned, sound rings, weather that comes from the campaign |
